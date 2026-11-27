@@ -3,12 +3,12 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api/client';
 import type { DriveEntry, FilesResponse, FoldersResponse, SearchResponse, StarRecord, TrashRecord } from '@/types/drive';
-import type { ProvidersResponse } from '@/types/provider';
+import type { ProviderSettingsResponse } from '@/types/provider';
 
 export function useProviders() {
   return useQuery({
     queryKey: ['providers'],
-    queryFn: () => apiFetch<ProvidersResponse>('/api/providers'),
+    queryFn: () => apiFetch<ProviderSettingsResponse>('/api/providers'),
     staleTime: 30_000,
     refetchInterval: 60_000,
   });

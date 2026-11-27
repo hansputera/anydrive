@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ListObjectsV2Command, type ListObjectsV2CommandOutput } from '@aws-sdk/client-s3';
-import { ApiError, protectedRoute } from '@/lib/auth/api';
+import { ApiError, assertCanManageProviders, protectedRoute } from '@/lib/auth/api';
 import { getProviderConfig } from '@/lib/firestore/providers';
 import { createProviderClient } from '@/lib/s3/client';
 import { normalizeProviderError } from '@/lib/s3/errors';
@@ -9,6 +9,7 @@ import { instrumentedSend } from '@/lib/usage/record';
 export const runtime = 'nodejs';
 
 export const POST = protectedRoute<{ id: string }>(async (_req, user, context) => {
+  assertCanManageProviders(user);
   const { id } = await context.params;
   const provider = await getProviderConfig(user.uid, id);
   if (!provider) throw new ApiError(404, 'NOT_FOUND', 'Provider not found.');

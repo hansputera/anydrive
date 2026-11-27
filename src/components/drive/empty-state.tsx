@@ -2,7 +2,15 @@ import Link from 'next/link';
 import { FolderPlus, SearchX, Star, Trash2, UploadCloud, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-export function EmptyDrive({ canUpload, onAddProvider }: { canUpload: boolean; onAddProvider?: () => void }) {
+export function EmptyDrive({
+  canUpload,
+  canManageProviders,
+  onAddProvider,
+}: {
+  canUpload: boolean;
+  canManageProviders: boolean;
+  onAddProvider?: () => void;
+}) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-20 text-center">
       <div className="flex h-20 w-20 items-center justify-center rounded-[28px] bg-accent">
@@ -10,22 +18,30 @@ export function EmptyDrive({ canUpload, onAddProvider }: { canUpload: boolean; o
       </div>
       <h3 className="mt-5 text-lg font-medium">Your drive is empty</h3>
       <p className="mt-1.5 max-w-sm text-sm text-muted-foreground">
-        Drop files anywhere in this folder, or connect another storage provider to expand your drive.
+        {canUpload
+          ? 'Drop files anywhere in this folder to upload them.'
+          : canManageProviders
+            ? 'Drop files anywhere in this folder, or connect another storage provider to expand your drive.'
+            : 'No storage is connected. Ask an administrator to connect a provider.'}
       </p>
-      <div className="mt-5 flex flex-wrap justify-center gap-2">
-        {canUpload ? (
-          <Button onClick={() => document.getElementById('drive-file-input')?.click()}>
-            <UploadCloud className="h-4 w-4" /> Upload files
-          </Button>
-        ) : (
-          <Button onClick={onAddProvider}>
-            <FolderPlus className="h-4 w-4" /> Connect a provider
-          </Button>
-        )}
-        <Button variant="outline" onClick={onAddProvider}>
-          Provider settings
-        </Button>
-      </div>
+      {canUpload || canManageProviders ? (
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          {canUpload ? (
+            <Button onClick={() => document.getElementById('drive-file-input')?.click()}>
+              <UploadCloud className="h-4 w-4" /> Upload files
+            </Button>
+          ) : (
+            <Button onClick={onAddProvider}>
+              <FolderPlus className="h-4 w-4" /> Connect a provider
+            </Button>
+          )}
+          {canManageProviders ? (
+            <Button variant="outline" onClick={onAddProvider}>
+              Provider settings
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -54,16 +70,20 @@ export function EmptyState({
   );
 }
 
-export function OnboardingCard() {
+export function OnboardingCard({ canManageProviders }: { canManageProviders: boolean }) {
   return (
     <div className="m-4 rounded-2xl border border-primary/15 bg-accent/50 p-5">
-      <h3 className="text-base font-medium">Connect your first storage provider</h3>
+      <h3 className="text-base font-medium">{canManageProviders ? 'Connect your first storage provider' : 'No storage connected'}</h3>
       <p className="mt-1 text-sm text-muted-foreground">
-        AnyDrive works with AWS S3, Cloudflare R2, MinIO, Wasabi, and any S3-compatible endpoint.
+        {canManageProviders
+          ? 'AnyDrive works with AWS S3, Cloudflare R2, MinIO, Wasabi, and any S3-compatible endpoint.'
+          : 'An administrator needs to connect a storage provider before files can appear here.'}
       </p>
-      <Link href="/settings/providers" className="mt-3 inline-flex text-sm font-medium text-primary hover:underline">
-        Add a provider →
-      </Link>
+      {canManageProviders ? (
+        <Link href="/settings/providers" className="mt-3 inline-flex text-sm font-medium text-primary hover:underline">
+          Add a provider →
+        </Link>
+      ) : null}
     </div>
   );
 }

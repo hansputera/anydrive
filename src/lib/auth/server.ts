@@ -4,12 +4,14 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { NextRequest } from 'next/server';
 import { getAdminAuth } from '@/lib/firebase/admin';
+import { isProviderAdmin } from '@/lib/auth/permissions';
 
 export type SessionUser = {
   uid: string;
   email: string | null;
   displayName: string | null;
   photoURL: string | null;
+  canManageProviders: boolean;
 };
 
 export const SESSION_COOKIE = '__session';
@@ -17,11 +19,13 @@ export const SESSION_COOKIE = '__session';
 export async function verifySessionCookie(cookie: string): Promise<SessionUser | null> {
   try {
     const decoded = await getAdminAuth().verifySessionCookie(cookie, true);
+    const email = decoded.email ?? null;
     return {
       uid: decoded.uid,
-      email: decoded.email ?? null,
+      email,
       displayName: (decoded.name as string | undefined) ?? null,
       photoURL: (decoded.picture as string | undefined) ?? null,
+      canManageProviders: isProviderAdmin(email, process.env.ANYDRIVE_ADMIN_EMAILS, decoded.email_verified === true),
     };
   } catch {
     return null;

@@ -90,6 +90,7 @@ export function AppShell({ user, children }: AppShellProps) {
 
   const isFolderView = pathname === '/drive' || pathname.startsWith('/drive/folder');
   const providers = providersQuery.data?.providers ?? [];
+  const canManageProviders = user.canManageProviders;
   const canUpload = providersQuery.data?.uploadAvailability.canUpload ?? false;
   const uploadTitle = !isFolderView
     ? 'Open a folder to upload'
@@ -185,39 +186,57 @@ export function AppShell({ user, children }: AppShellProps) {
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex items-center justify-between px-4 pb-2">
           <span className="text-xs font-medium text-muted-foreground">Storage</span>
-          <Link href="/settings/providers" className="rounded p-0.5 text-muted-foreground hover:text-foreground" aria-label="Provider settings">
-            <Settings className="h-4 w-4" />
-          </Link>
+          {canManageProviders ? (
+            <Link href="/settings/providers" className="rounded p-0.5 text-muted-foreground hover:text-foreground" aria-label="Provider settings">
+              <Settings className="h-4 w-4" />
+            </Link>
+          ) : null}
         </div>
         <div className="space-y-1">
           {providers.length === 0 ? (
             <div className="mx-1 rounded-xl bg-surface-alt/60 px-3 py-3 text-xs text-muted-foreground">
               <div className="font-medium text-foreground">No providers connected</div>
-              <Link href="/settings/providers" className="mt-1 inline-flex text-primary hover:underline">
-                Add your first provider
-              </Link>
+              {canManageProviders ? (
+                <Link href="/settings/providers" className="mt-1 inline-flex text-primary hover:underline">
+                  Add your first provider
+                </Link>
+              ) : (
+                <p className="mt-1">Ask an administrator to connect storage.</p>
+              )}
             </div>
           ) : (
-            providers.map((provider) => (
-              <Link
-                key={provider.id}
-                href="/settings/providers"
-                className={cn('flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs hover:bg-hover', !provider.enabled && 'opacity-55')}
-                title={`${PROVIDER_TYPE_LABEL[provider.type]} · ${provider.endpoint || 'AWS'}`}
-              >
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: PROVIDER_COLOR[provider.type] }} />
-                <span className="min-w-0 flex-1 truncate">{provider.name}</span>
-                {provider.r2Status?.uploadBlocked ? (
-                  <span className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[9px] font-medium text-destructive">paused</span>
-                ) : provider.r2Status?.level === 'warning' ? (
-                  <span className="rounded-full bg-warning/15 px-1.5 py-0.5 text-[9px] font-medium text-warning">near</span>
-                ) : provider.enabled ? (
-                  <span className="text-[10px] text-muted-foreground">{provider.priority + 1}</span>
-                ) : (
-                  <span className="text-[10px]">off</span>
-                )}
-              </Link>
-            ))
+            providers.map((provider) => {
+              const className = cn(
+                'flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs',
+                canManageProviders && 'hover:bg-hover',
+                !provider.enabled && 'opacity-55',
+              );
+              const content = (
+                <>
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: PROVIDER_COLOR[provider.type] }} />
+                  <span className="min-w-0 flex-1 truncate">{provider.name}</span>
+                  {provider.r2Status?.uploadBlocked ? (
+                    <span className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[9px] font-medium text-destructive">paused</span>
+                  ) : provider.r2Status?.level === 'warning' ? (
+                    <span className="rounded-full bg-warning/15 px-1.5 py-0.5 text-[9px] font-medium text-warning">near</span>
+                  ) : provider.enabled ? (
+                    <span className="text-[10px] text-muted-foreground">{provider.priority + 1}</span>
+                  ) : (
+                    <span className="text-[10px]">off</span>
+                  )}
+                </>
+              );
+              const title = `${PROVIDER_TYPE_LABEL[provider.type]} · ${provider.endpoint || 'AWS'}`;
+              return canManageProviders ? (
+                <Link key={provider.id} href="/settings/providers" className={className} title={title}>
+                  {content}
+                </Link>
+              ) : (
+                <div key={provider.id} className={className} title={title}>
+                  {content}
+                </div>
+              );
+            })
           )}
         </div>
         <div className="mt-3 px-4">
@@ -236,18 +255,22 @@ export function AppShell({ user, children }: AppShellProps) {
 
       <div className="mt-2 space-y-0.5">
         <Separator className="mb-2" />
-        <Link
-          href="/settings/providers"
-          className="flex h-9 items-center gap-3 rounded-full px-4 text-sm text-foreground transition-colors hover:bg-hover"
-        >
-          <Settings className="h-[17px] w-[17px]" /> Settings
-        </Link>
-        <Link
-          href="/settings/usage"
-          className="flex h-9 items-center gap-3 rounded-full px-4 text-sm text-foreground transition-colors hover:bg-hover"
-        >
-          <Cloud className="h-[17px] w-[17px]" /> R2 usage
-        </Link>
+        {canManageProviders ? (
+          <>
+            <Link
+              href="/settings/providers"
+              className="flex h-9 items-center gap-3 rounded-full px-4 text-sm text-foreground transition-colors hover:bg-hover"
+            >
+              <Settings className="h-[17px] w-[17px]" /> Settings
+            </Link>
+            <Link
+              href="/settings/usage"
+              className="flex h-9 items-center gap-3 rounded-full px-4 text-sm text-foreground transition-colors hover:bg-hover"
+            >
+              <Cloud className="h-[17px] w-[17px]" /> R2 usage
+            </Link>
+          </>
+        ) : null}
         <div className="px-4 pt-1 text-[10px] text-muted-foreground">AnyDrive v1.0</div>
       </div>
     </aside>
@@ -370,9 +393,11 @@ export function AppShell({ user, children }: AppShellProps) {
                 <DropdownMenuRadioItem value="system"><Monitor className="h-4 w-4" /> System</DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => router.push('/settings/providers')}>
-                <Settings className="h-4 w-4" /> Settings
-              </DropdownMenuItem>
+              {canManageProviders ? (
+                <DropdownMenuItem onSelect={() => router.push('/settings/providers')}>
+                  <Settings className="h-4 w-4" /> Settings
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem onSelect={handleSignOut}>
                 <LogOut className="h-4 w-4" /> Sign out
               </DropdownMenuItem>

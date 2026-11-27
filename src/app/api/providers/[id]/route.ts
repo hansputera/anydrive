@@ -1,6 +1,6 @@
 import { NextResponse, after } from 'next/server';
 import { ListObjectsV2Command, type ListObjectsV2CommandOutput } from '@aws-sdk/client-s3';
-import { ApiError, protectedRoute } from '@/lib/auth/api';
+import { ApiError, assertCanManageProviders, protectedRoute } from '@/lib/auth/api';
 import { getAdminDb } from '@/lib/firebase/admin';
 import { getProviderConfig, getProviderState, publicProvider } from '@/lib/firestore/providers';
 import { encryptSecret, EncryptionUnavailableError } from '@/lib/security/encryption';
@@ -85,6 +85,7 @@ export const GET = protectedRoute<{ id: string }>(async (_req, user, context) =>
 });
 
 export const PATCH = protectedRoute<{ id: string }>(async (req, user, context) => {
+  assertCanManageProviders(user);
   const { id } = await context.params;
   const existing = await getProviderConfig(user.uid, id);
   if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Provider not found.');
@@ -160,6 +161,7 @@ export const PATCH = protectedRoute<{ id: string }>(async (req, user, context) =
 });
 
 export const DELETE = protectedRoute<{ id: string }>(async (_req, user, context) => {
+  assertCanManageProviders(user);
   const { id } = await context.params;
   const provider = await getProviderConfig(user.uid, id);
   if (!provider) throw new ApiError(404, 'NOT_FOUND', 'Provider not found.');

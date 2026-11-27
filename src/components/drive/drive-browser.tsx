@@ -81,6 +81,7 @@ export function DriveBrowser({ path }: { path: string }) {
   const files = useMemo(() => entries.filter((entry): entry is Extract<DriveEntry, { kind: 'file' }> => entry.kind === 'file'), [entries]);
   const providers = providersQuery.data;
   const canUpload = providers?.uploadAvailability.canUpload ?? false;
+  const canManageProviders = providers?.canManageProviders ?? false;
   const noProviders = providers?.providers.length === 0;
   const hasMore = filesQuery.hasNextPage;
 
@@ -376,7 +377,7 @@ export function DriveBrowser({ path }: { path: string }) {
         actions={actions}
       />
 
-      {noProviders && <OnboardingCard />}
+      {noProviders && <OnboardingCard canManageProviders={canManageProviders} />}
 
       {providerErrors.length > 0 && (
         <div className="mx-3 mt-3 flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm sm:mx-4">
@@ -408,9 +409,11 @@ export function DriveBrowser({ path }: { path: string }) {
                 : providers?.uploadAvailability.reason ?? 'No storage provider is accepting uploads.'}
             </div>
           </div>
-          <Button variant="outline" size="sm" onClick={() => router.push('/settings/usage')}>
-            View usage
-          </Button>
+          {canManageProviders ? (
+            <Button variant="outline" size="sm" onClick={() => router.push('/settings/usage')}>
+              View usage
+            </Button>
+          ) : null}
         </div>
       )}
 
@@ -420,7 +423,9 @@ export function DriveBrowser({ path }: { path: string }) {
           <span className="min-w-0 flex-1 text-xs">
             R2 usage is approaching its free-tier limit. Uploads pause at {providers?.routing.pausePercent ?? 80}%.
           </span>
-          <Button variant="ghost" size="sm" onClick={() => router.push('/settings/usage')}>Details</Button>
+          {canManageProviders ? (
+            <Button variant="ghost" size="sm" onClick={() => router.push('/settings/usage')}>Details</Button>
+          ) : null}
         </div>
       )}
 
@@ -446,7 +451,11 @@ export function DriveBrowser({ path }: { path: string }) {
               ))}
             </div>
           ) : nothingHere ? (
-            <EmptyDrive canUpload={canUpload} onAddProvider={() => router.push('/settings/providers')} />
+            <EmptyDrive
+              canUpload={canUpload}
+              canManageProviders={canManageProviders}
+              onAddProvider={() => router.push('/settings/providers')}
+            />
           ) : (
             <div key={`${path}:${layout}`} className="motion-content-enter">
               {layout === 'grid' ? (
@@ -476,7 +485,7 @@ export function DriveBrowser({ path }: { path: string }) {
               <Button variant="outline" size="sm" onClick={() => void filesQuery.fetchNextPage()}>Load more</Button>
             </div>
           )}
-          {nothingHere && noProviders && (
+          {nothingHere && noProviders && canManageProviders && (
             <div className="px-6 pb-10 text-center text-xs text-muted-foreground">
               Add a provider in Settings to start building your unified drive.
             </div>

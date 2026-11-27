@@ -1,7 +1,7 @@
 import { NextResponse, after } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { ListObjectsV2Command, type ListObjectsV2CommandOutput } from '@aws-sdk/client-s3';
-import { ApiError, protectedRoute } from '@/lib/auth/api';
+import { ApiError, assertCanManageProviders, protectedRoute } from '@/lib/auth/api';
 import { getAdminDb } from '@/lib/firebase/admin';
 import { listProviderConfigs, publicProvider } from '@/lib/firestore/providers';
 import { encryptSecret, EncryptionUnavailableError } from '@/lib/security/encryption';
@@ -36,10 +36,14 @@ async function testProvider(uid: string, provider: ProviderConfig): Promise<{ la
 }
 
 export const GET = protectedRoute(async (_req, user) => {
-  return NextResponse.json(await buildProvidersResponse(user.uid));
+  return NextResponse.json({
+    ...(await buildProvidersResponse(user.uid)),
+    canManageProviders: user.canManageProviders,
+  });
 });
 
 export const POST = protectedRoute(async (req, user) => {
+  assertCanManageProviders(user);
   const existing = await listProviderConfigs(user.uid, false);
   if (existing.length >= MAX_PROVIDERS) {
     throw new ApiError(400, 'TOO_MANY_PROVIDERS', `You can connect up to ${MAX_PROVIDERS} providers.`);

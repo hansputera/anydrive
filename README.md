@@ -60,7 +60,7 @@ npx -y firebase-tools@latest deploy --only firestore:rules,firestore:indexes
 
 `firestore.rules` denies all direct client reads and writes. The app uses the Admin SDK from server routes, which bypasses these rules. The `providers` composite index is required for `enabled == true` ordered by `priority`. A new index must finish building before the first listing request succeeds.
 
-4. Authentication → Settings → Authorized domains must include `localhost` and the Vercel production hostname. For this deployment: `anydrive-five.vercel.app`.
+4. Authentication → Settings → Authorized domains must include `localhost` and the production hostname. For this deployment: `drive.hanifu.id`.
 
 5. Project settings → Service accounts: generate an Admin SDK private key. Store it only in Vercel environment variables or an ignored local file; never commit it.
 
@@ -81,6 +81,7 @@ cp .env.example .env.local
 | `FIREBASE_CLIENT_EMAIL` | yes | Admin SDK service account |
 | `FIREBASE_PRIVATE_KEY` | yes | Admin SDK key; literal `\n` is accepted |
 | `CREDENTIAL_ENCRYPTION_KEY` | yes | AES key material; generate with `openssl rand -base64 32` |
+| `ANYDRIVE_ADMIN_EMAILS` | no | Comma-separated emails allowed to manage providers. Blank allows every signed-in user; set this in production |
 | `NEXT_PUBLIC_APP_URL` | yes | Public origin, used for CSRF checks, CORS docs, and share links |
 | `R2_WARNING_PERCENT` | no | Warning threshold, default `70` |
 | `R2_PAUSE_PERCENT` | no | Upload pause threshold, default `80`, clamped at/above warning |
@@ -92,11 +93,22 @@ cp .env.example .env.local
 
 Never expose Admin credentials or `CREDENTIAL_ENCRYPTION_KEY` to the browser. Rotating or deleting the encryption key makes existing provider secrets unrecoverable; remove and re-add providers if that happens.
 
+### Who can manage storage providers
+
+Provider management is controlled by `ANYDRIVE_ADMIN_EMAILS`, a comma-separated list of verified Firebase account emails. The check runs on the server after Firebase session verification and again in every provider mutation route.
+
+- Set `ANYDRIVE_ADMIN_EMAILS=owner@example.com,ops@example.com` to allow only those accounts to add, edit, delete, test, measure, or reorder providers.
+- Leave it blank to keep the previous behavior: every authenticated user can manage their own provider list. This is convenient for local development.
+- A configured list is deny-by-default. Non-admin users still sign in and can open files shared with them, but `/settings` redirects to `/drive`, provider-management APIs return `403 PROVIDER_ADMIN_REQUIRED`, and the drive UI hides bucket configuration actions.
+- Provider data remains per user. The allowlist controls who may configure buckets; it does not merge one user’s buckets into another user’s drive.
+- Changing the list takes effect on the next server request after the environment is updated; redeploy on Vercel so the new environment is loaded.
+
 ## Deploy to Vercel
 
 The production deployment is linked to Vercel project **`anydrive`** on the Hobby plan:
 
-- Production: https://anydrive-five.vercel.app
+- Production: https://drive.hanifu.id
+- Vercel alias: https://anydrive-five.vercel.app
 - Vercel inspection: https://vercel.com/sekuritaskanhanif-gmailcoms-projects/anydrive
 - Node.js 22, functions in `sin1`, Firestore in Jakarta
 - Firebase project `my-is3`, with Auth, Firestore, and Admin SDK
@@ -114,11 +126,12 @@ Set these in Vercel under **Settings → Environment Variables** for Production.
 | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | `my-is3` |
 | `NEXT_PUBLIC_FIREBASE_APP_ID` | Firebase web app ID |
 | `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Firebase sender ID |
-| `NEXT_PUBLIC_APP_URL` | `https://anydrive-five.vercel.app` |
+| `NEXT_PUBLIC_APP_URL` | `https://drive.hanifu.id` |
 | `FIREBASE_PROJECT_ID` | `my-is3` |
 | `FIREBASE_CLIENT_EMAIL` | Admin SDK service account email |
 | `FIREBASE_PRIVATE_KEY` | Admin SDK private key; literal `\n` is accepted |
 | `CREDENTIAL_ENCRYPTION_KEY` | 32 random bytes, base64 encoded |
+| `ANYDRIVE_ADMIN_EMAILS` | `sekuritaskan.hanif@gmail.com` |
 | `R2_WARNING_PERCENT` | `70` |
 | `R2_PAUSE_PERCENT` | `80` |
 | `ALLOW_PRIVATE_S3_ENDPOINTS` | `false` |

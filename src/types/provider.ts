@@ -78,3 +78,7 @@ export type ProvidersResponse = {
   routing: RoutingConfig;
   r2Accounts: R2AccountUsage[];
 };
+
+export type ProviderSettingsResponse = ProvidersResponse & {
+  canManageProviders: boolean;
+};

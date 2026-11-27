@@ -52,6 +52,12 @@ export function errorResponse(error: unknown): NextResponse {
   );
 }
 
+export function assertCanManageProviders(user: SessionUser): void {
+  if (!user.canManageProviders) {
+    throw new ApiError(403, 'PROVIDER_ADMIN_REQUIRED', 'Only workspace administrators can manage storage providers.');
+  }
+}
+
 export function assertSameOrigin(req: NextRequest | Request): void {
   if (req.method === 'GET' || req.method === 'HEAD') return;
   const origin = req.headers.get('origin');

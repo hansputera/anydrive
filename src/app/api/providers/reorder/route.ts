@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { ApiError, protectedRoute } from '@/lib/auth/api';
+import { ApiError, assertCanManageProviders, protectedRoute } from '@/lib/auth/api';
 import { getAdminDb } from '@/lib/firebase/admin';
 import { listProviderConfigs } from '@/lib/firestore/providers';
 import { bustUserCache } from '@/lib/cache';
@@ -10,6 +10,7 @@ export const runtime = 'nodejs';
 const schema = z.object({ ids: z.array(z.string().min(1)).min(1).max(100) });
 
 export const POST = protectedRoute(async (req, user) => {
+  assertCanManageProviders(user);
   const { ids } = schema.parse(await req.json());
   const providers = await listProviderConfigs(user.uid, false);
   const configured = new Set(providers.map((provider) => provider.id));
