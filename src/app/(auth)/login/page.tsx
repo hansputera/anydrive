@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { AnyDriveMark } from '@/components/brand/logo';
 import { ProviderConvergence } from '@/components/brand/provider-convergence';
+import { SiteFooter } from '@/components/layout/site-footer';
 import { firebaseConfigured, getFirebaseAuth } from '@/lib/firebase/client';
 import { safeNext } from '@/lib/utils';
 
@@ -151,11 +152,12 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-surface px-4 py-10">
+    <main className="relative flex min-h-dvh flex-col overflow-hidden bg-surface">
       <div className="pointer-events-none absolute -left-32 -top-40 h-[420px] w-[420px] rounded-full bg-[#c2e7ff]/45 blur-3xl dark:bg-[#004a77]/25" />
       <div className="pointer-events-none absolute -bottom-40 -right-24 h-[460px] w-[460px] rounded-full bg-[#d3e3fd]/60 blur-3xl dark:bg-[#0b57d0]/10" />
 
-      <div className="relative grid w-full max-w-4xl overflow-hidden rounded-[28px] border border-border/70 bg-background shadow-[0_24px_80px_rgba(31,31,31,0.12)] md:grid-cols-[1.05fr_1fr]">
+      <div className="relative flex w-full flex-1 items-center justify-center px-4 py-10">
+        <div className="relative grid w-full max-w-4xl overflow-hidden rounded-[28px] border border-border/70 bg-background shadow-[0_24px_80px_rgba(31,31,31,0.12)] md:grid-cols-[1.05fr_1fr]">
         <section className="hidden flex-col justify-between bg-[#0b57d0] p-10 text-white md:flex">
           <div className="flex items-center gap-3">
             <div className="rounded-2xl bg-white/15 p-2">
@@ -300,7 +302,9 @@ export default function LoginPage() {
             </button>
           </p>
         </section>
+        </div>
       </div>
+      <SiteFooter className="relative z-10 shrink-0 border-t border-border/40 bg-surface/80 backdrop-blur" />
     </main>
   );
 }

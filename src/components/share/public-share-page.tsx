@@ -21,6 +21,7 @@ import { toast } from 'sonner';
 import { cn, fileCategoryOf, formatBytes, formatDate, formatRelative } from '@/lib/utils';
 import type { DriveEntry, FileEntry, PublicShareView } from '@/types/drive';
 import { AnyDriveMark } from '@/components/brand/logo';
+import { SiteFooter } from '@/components/layout/site-footer';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { FileTypeIcon, FolderGlyph } from '@/components/drive/file-icon';
@@ -249,6 +250,8 @@ export function PublicSharePage({ token }: { token: string }) {
           </>
         ) : null}
       </div>
+
+      <SiteFooter className="border-t border-border/40" />
 
       {preview && (
         <PublicPreview

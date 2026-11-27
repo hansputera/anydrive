@@ -49,6 +49,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { SearchBox } from './search-box';
+import { SiteFooter } from './site-footer';
 
 type AppShellProps = { user: SessionUser; children: React.ReactNode };
 
@@ -421,7 +422,8 @@ export function AppShell({ user, children }: AppShellProps) {
           )}
 
           <div className="m-0 flex min-w-0 flex-1 flex-col overflow-hidden rounded-none border border-border/50 bg-background sm:m-2 sm:rounded-2xl lg:m-4 lg:mt-0">
-            {children}
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
+            <SiteFooter className="shrink-0 border-t border-border/50" />
           </div>
         </div>
 
