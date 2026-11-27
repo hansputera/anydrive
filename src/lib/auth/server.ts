@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import type { NextRequest } from 'next/server';
 import { getAdminAuth } from '@/lib/firebase/admin';
 import { isProviderAdmin } from '@/lib/auth/permissions';
+import { getProviderAdminEmails } from '@/lib/auth/provider-admins';
 
 export type SessionUser = {
   uid: string;
@@ -20,12 +21,13 @@ export async function verifySessionCookie(cookie: string): Promise<SessionUser |
   try {
     const decoded = await getAdminAuth().verifySessionCookie(cookie, true);
     const email = decoded.email ?? null;
+    const providerAdmins = await getProviderAdminEmails();
     return {
       uid: decoded.uid,
       email,
       displayName: (decoded.name as string | undefined) ?? null,
       photoURL: (decoded.picture as string | undefined) ?? null,
-      canManageProviders: isProviderAdmin(email, process.env.ANYDRIVE_ADMIN_EMAILS, decoded.email_verified === true),
+      canManageProviders: isProviderAdmin(email, providerAdmins, decoded.email_verified === true),
     };
   } catch {
     return null;

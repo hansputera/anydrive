@@ -81,7 +81,7 @@ cp .env.example .env.local
 | `FIREBASE_CLIENT_EMAIL` | yes | Admin SDK service account |
 | `FIREBASE_PRIVATE_KEY` | yes | Admin SDK key; literal `\n` is accepted |
 | `CREDENTIAL_ENCRYPTION_KEY` | yes | AES key material; generate with `openssl rand -base64 32` |
-| `ANYDRIVE_ADMIN_EMAILS` | no | Comma-separated emails allowed to manage providers. Blank allows every signed-in user; set this in production |
+| `ANYDRIVE_ADMIN_EMAILS` | no | Fallback comma-separated provider admins when the Firestore config document is missing or unreadable. Firestore is the source of truth |
 | `NEXT_PUBLIC_APP_URL` | yes | Public origin, used for CSRF checks, CORS docs, and share links |
 | `R2_WARNING_PERCENT` | no | Warning threshold, default `70` |
 | `R2_PAUSE_PERCENT` | no | Upload pause threshold, default `80`, clamped at/above warning |
@@ -95,13 +95,27 @@ Never expose Admin credentials or `CREDENTIAL_ENCRYPTION_KEY` to the browser. Ro
 
 ### Who can manage storage providers
 
-Provider management is controlled by `ANYDRIVE_ADMIN_EMAILS`, a comma-separated list of verified Firebase account emails. The check runs on the server after Firebase session verification and again in every provider mutation route.
+Provider management is stored in Firestore and checked on the server after Firebase session verification, then again in every provider mutation route.
 
-- Set `ANYDRIVE_ADMIN_EMAILS=owner@example.com,ops@example.com` to allow only those accounts to add, edit, delete, test, measure, or reorder providers.
-- Leave it blank to keep the previous behavior: every authenticated user can manage their own provider list. This is convenient for local development.
-- A configured list is deny-by-default. Non-admin users still sign in and can open files shared with them, but `/settings` redirects to `/drive`, provider-management APIs return `403 PROVIDER_ADMIN_REQUIRED`, and the drive UI hides bucket configuration actions.
-- Provider data remains per user. The allowlist controls who may configure buckets; it does not merge one user’s buckets into another user’s drive.
-- Changing the list takes effect on the next server request after the environment is updated; redeploy on Vercel so the new environment is loaded.
+Create or edit this document in the Firebase Console under **Firestore Database**:
+
+```text
+config/providerAdmins
+{
+  "emails": [
+    "sekuritaskan.hanif@gmail.com",
+    "hanifdwyputrasembiring@gmail.com"
+  ],
+  "updatedAt": <timestamp>
+}
+```
+
+- Only verified Firebase accounts whose email appears in `emails` can add, edit, delete, test, measure, or reorder providers. Admin-check reads use the Admin SDK; Firestore rules still deny all browser access.
+- The list is read through a 30-second server cache. Changes take effect within 30 seconds without a redeploy.
+- If the document is missing or unreadable, `ANYDRIVE_ADMIN_EMAILS` is used as a bootstrap/emergency fallback. If neither source contains an email, provider management is denied. The app never falls back to “everyone is an admin”.
+- Non-admin users still sign in and can open files shared with them, but `/settings` redirects to `/drive`, provider-management APIs return `403 PROVIDER_ADMIN_REQUIRED`, and the drive UI hides bucket configuration actions.
+- Provider data remains per user. The admin list controls who may configure buckets; it does not merge one admin’s buckets into another admin’s drive.
+- For local development, the E2E global setup seeds `config/providerAdmins` with `test@example.com`. For manual local development, create the same document in the Firestore emulator UI or use the Admin SDK.
 
 ## Deploy to Vercel
 
@@ -131,7 +145,7 @@ Set these in Vercel under **Settings → Environment Variables** for Production.
 | `FIREBASE_CLIENT_EMAIL` | Admin SDK service account email |
 | `FIREBASE_PRIVATE_KEY` | Admin SDK private key; literal `\n` is accepted |
 | `CREDENTIAL_ENCRYPTION_KEY` | 32 random bytes, base64 encoded |
-| `ANYDRIVE_ADMIN_EMAILS` | `sekuritaskan.hanif@gmail.com` |
+| `ANYDRIVE_ADMIN_EMAILS` | Optional fallback; Firestore `config/providerAdmins` is authoritative |
 | `R2_WARNING_PERCENT` | `70` |
 | `R2_PAUSE_PERCENT` | `80` |
 | `ALLOW_PRIVATE_S3_ENDPOINTS` | `false` |

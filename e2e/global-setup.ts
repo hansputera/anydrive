@@ -83,6 +83,14 @@ async function clearTestUser(uid: string, projectId: string): Promise<void> {
   await db.recursiveDelete(db.doc(`users/${uid}`));
 }
 
+async function seedProviderAdmins(projectId: string): Promise<void> {
+  const app = getApps()[0] ?? initializeApp({ projectId });
+  await getFirestore(app).doc('config/providerAdmins').set({
+    emails: [TEST_EMAIL],
+    updatedAt: new Date().toISOString(),
+  });
+}
+
 async function setupBuckets(keepObjects = false): Promise<void> {
   const client = new S3Client({
     region: 'us-east-1',
@@ -122,5 +130,6 @@ export default async function globalSetup(): Promise<void> {
   const projectId = process.env.FIREBASE_PROJECT_ID || 'demo-anydrive';
   const testUid = await seedAuthUser();
   if (!process.env.E2E_KEEP) await clearTestUser(testUid, projectId);
+  await seedProviderAdmins(projectId);
   await setupBuckets(Boolean(process.env.E2E_KEEP));
 }

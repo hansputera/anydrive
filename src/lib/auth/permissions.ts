@@ -1,20 +1,18 @@
-export function parseProviderAdminEmails(value = process.env.ANYDRIVE_ADMIN_EMAILS): string[] {
-  return (value ?? '')
-    .split(',')
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean);
+export function parseProviderAdminEmails(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(
+    value
+      .filter((email): email is string => typeof email === 'string')
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean),
+  )];
 }
 
 /**
- * Empty configuration keeps provider management open for local development and
- * existing self-hosted installs. A configured list is deny-by-default.
+ * Provider management is deny-by-default. An empty list means nobody can
+ * add, edit, or remove storage providers.
  */
-export function isProviderAdmin(
-  email: string | null,
-  value = process.env.ANYDRIVE_ADMIN_EMAILS,
-  emailVerified = true,
-): boolean {
-  const admins = parseProviderAdminEmails(value);
-  if (admins.length === 0) return true;
+export function isProviderAdmin(email: string | null, admins: string[], emailVerified = true): boolean {
+  if (admins.length === 0) return false;
   return Boolean(email && emailVerified && admins.includes(email.trim().toLowerCase()));
 }
