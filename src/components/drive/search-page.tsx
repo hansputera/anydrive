@@ -60,7 +60,7 @@ export function SearchPage({ query }: { query: string }) {
           anchor.click();
           anchor.remove();
         }),
-    onShare: (targets) => setShareEntries(targets.filter((entry) => entry.kind === 'file')),
+    onShare: (targets) => setShareEntries(targets),
     onMove: (targets) => setMoveEntries(targets),
     onRename: (entry) => toast.info(`Open the file’s folder to rename “${entry.name}”.`),
     onTrash: (targets) => setTrashEntries(targets),
@@ -125,10 +125,14 @@ export function SearchPage({ query }: { query: string }) {
             description="Try a different name, extension, or folder. Search checks the first pages of each provider."
             action={<Button variant="outline" onClick={() => router.push('/drive')}>Back to My Drive</Button>}
           />
-        ) : layout === 'grid' ? (
-          <EntryGrid entries={entries} selected={selected} actions={actions} onSelect={onSelect} onContextOpen={(entry) => { if (!selected.has(entry.id)) select(entries, entry); }} />
         ) : (
-          <EntryList entries={entries} selected={selected} actions={actions} onSelect={onSelect} onContextOpen={(entry) => { if (!selected.has(entry.id)) select(entries, entry); }} />
+          <div key={layout} className="motion-content-enter">
+            {layout === 'grid' ? (
+              <EntryGrid entries={entries} selected={selected} actions={actions} onSelect={onSelect} onContextOpen={(entry) => { if (!selected.has(entry.id)) select(entries, entry); }} />
+            ) : (
+              <EntryList entries={entries} selected={selected} actions={actions} onSelect={onSelect} onContextOpen={(entry) => { if (!selected.has(entry.id)) select(entries, entry); }} />
+            )}
+          </div>
         )}
         {entries.length > 0 && (
           <div className="flex flex-wrap gap-3 border-t border-border/60 px-4 py-3 text-xs text-muted-foreground">

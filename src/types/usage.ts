@@ -15,6 +15,10 @@ export type UploadSession = {
   updatedAt: string;
   partSize?: number;
   partCount?: number;
+  shareId?: string;
+  actorUid?: string;
+  actorEmail?: string;
+  logicalKey?: string;
 };
 
 export type InitUploadResponse = {

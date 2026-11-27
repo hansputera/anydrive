@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { AnyDriveMark } from '@/components/brand/logo';
+import { ProviderConvergence } from '@/components/brand/provider-convergence';
 import { firebaseConfigured, getFirebaseAuth } from '@/lib/firebase/client';
 import { safeNext } from '@/lib/utils';
 
@@ -171,6 +172,7 @@ export default function LoginPage() {
               Connect AWS S3, Cloudflare R2, MinIO, Wasabi, or a custom endpoint. AnyDrive merges them into one
               familiar drive.
             </p>
+            <ProviderConvergence className="mt-7 max-w-[340px]" />
           </div>
           <div className="grid grid-cols-3 gap-2 text-[11px] text-white/70">
             {['Encrypted keys', 'Direct uploads', 'R2-aware'].map((item) => (

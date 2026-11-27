@@ -31,7 +31,7 @@ export function FileTypeIcon({
         ? FileVideo
         : category === 'audio'
           ? FileAudio
-          : category === 'pdf' || category === 'text'
+          : category === 'pdf' || category === 'text' || category === 'docx'
             ? FileText
             : category === 'archive'
               ? FileArchive
@@ -39,6 +39,7 @@ export function FileTypeIcon({
   const colors: Record<string, string> = {
     image: 'text-[#1a73e8] bg-[#e8f0fe] dark:bg-[#1a3050]',
     pdf: 'text-[#d93025] bg-[#fce8e6] dark:bg-[#3c1f1d]',
+    docx: 'text-[#2b579a] bg-[#e8eef8] dark:text-[#a8c7fa] dark:bg-[#1b2a44]',
     video: 'text-[#8430ce] bg-[#f3e8fd] dark:bg-[#332044]',
     audio: 'text-[#e37400] bg-[#fef1e0] dark:bg-[#3d2a13]',
     text: 'text-[#188038] bg-[#e6f4ea] dark:bg-[#173326]',

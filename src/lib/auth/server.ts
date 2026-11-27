@@ -61,6 +61,12 @@ export async function requireApiUser(req: NextRequest | Request): Promise<Sessio
   return user;
 }
 
+export async function optionalApiUser(req: NextRequest | Request): Promise<SessionUser | null> {
+  const cookie = parseCookieHeader(req.headers.get('cookie'))[SESSION_COOKIE];
+  if (!cookie) return null;
+  return verifySessionCookie(cookie);
+}
+
 export class UnauthorizedError extends Error {
   status = 401;
   code = 'UNAUTHORIZED';

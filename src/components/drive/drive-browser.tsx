@@ -271,12 +271,8 @@ export function DriveBrowser({ path }: { path: string }) {
   }, []);
 
   const share = useCallback((targets: DriveEntry[]) => {
-    const onlyFiles = targets.filter((entry) => entry.kind === 'file');
-    if (!onlyFiles.length) {
-      toast.info('Select files to create share links. Folder sharing is not supported.');
-      return;
-    }
-    setShareEntries(onlyFiles);
+    if (!targets.length) return;
+    setShareEntries(targets);
   }, []);
 
   const star = useCallback(
@@ -451,19 +447,23 @@ export function DriveBrowser({ path }: { path: string }) {
             </div>
           ) : nothingHere ? (
             <EmptyDrive canUpload={canUpload} onAddProvider={() => router.push('/settings/providers')} />
-          ) : layout === 'grid' ? (
-            <EntryGrid
-              entries={entries}
-              selected={selected}
-              actions={actions}
-              onSelect={onSelect}
-              onContextOpen={onContextOpen}
-              onDropFiles={(folder, droppedFiles) => {
-                uploads.enqueue(droppedFiles.map((file) => ({ file, path: folder.path })));
-              }}
-            />
           ) : (
-            <EntryList entries={entries} selected={selected} actions={actions} onSelect={onSelect} onContextOpen={onContextOpen} />
+            <div key={`${path}:${layout}`} className="motion-content-enter">
+              {layout === 'grid' ? (
+                <EntryGrid
+                  entries={entries}
+                  selected={selected}
+                  actions={actions}
+                  onSelect={onSelect}
+                  onContextOpen={onContextOpen}
+                  onDropFiles={(folder, droppedFiles) => {
+                    uploads.enqueue(droppedFiles.map((file) => ({ file, path: folder.path })));
+                  }}
+                />
+              ) : (
+                <EntryList entries={entries} selected={selected} actions={actions} onSelect={onSelect} onContextOpen={onContextOpen} />
+              )}
+            </div>
           )}
           <div ref={sentinel} className="h-6" />
           {filesQuery.isFetchingNextPage && (
@@ -521,8 +521,8 @@ export function DriveBrowser({ path }: { path: string }) {
       />
 
       {dragging && (
-        <div className="pointer-events-none fixed inset-0 z-[65] flex items-center justify-center bg-primary/10 p-6 backdrop-blur-[1px]">
-          <div className="flex flex-col items-center rounded-3xl border-2 border-dashed border-primary bg-background/95 px-12 py-10 text-center shadow-float">
+        <div className="motion-overlay pointer-events-none fixed inset-0 z-[65] flex items-center justify-center bg-primary/10 p-6 backdrop-blur-[1px]">
+          <div className="motion-drop-card flex flex-col items-center rounded-3xl border-2 border-dashed border-primary bg-background/95 px-12 py-10 text-center shadow-float">
             <UploadCloud className="h-10 w-10 text-primary" />
             <div className="mt-3 text-lg font-medium">Drop files to upload</div>
             <div className="mt-0.5 text-sm text-muted-foreground">to {currentFolderName}</div>

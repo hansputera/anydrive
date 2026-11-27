@@ -20,9 +20,15 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { ProviderBadge } from '@/components/drive/provider-badge';
 import { useUiStore } from '@/stores/view';
+import { DocxViewer } from './docx-viewer';
 
-function contentUrl(entry: Extract<DriveEntry, { kind: 'file' }>): string {
-  return `/api/files/content?providerId=${encodeURIComponent(entry.providerId)}&key=${encodeURIComponent(entry.key)}`;
+function contentUrl(
+  entry: Extract<DriveEntry, { kind: 'file' }>,
+  variant?: 'thumb' | 'preview',
+): string {
+  const params = new URLSearchParams({ providerId: entry.providerId, key: entry.key });
+  if (variant) params.set('variant', variant);
+  return `/api/files/content?${params.toString()}`;
 }
 
 function downloadUrl(entry: Extract<DriveEntry, { kind: 'file' }>): string {
@@ -47,7 +53,7 @@ function ImageViewer({ entry }: { entry: Extract<DriveEntry, { kind: 'file' }> }
     <div className="flex h-full w-full flex-col">
       <div className="flex flex-1 items-center justify-center overflow-auto p-4">
         <img
-          src={contentUrl(entry)}
+          src={contentUrl(entry, 'preview')}
           alt={entry.name}
           className="max-h-full max-w-full object-contain transition-transform"
           style={{ transform: `scale(${scale}) rotate(${rotate}deg)` }}
@@ -210,6 +216,9 @@ function PreviewBody({ entry }: { entry: DriveEntry }) {
   const category = fileCategoryOf(entry.name, entry.contentType);
   if (category === 'image') return <ImageViewer entry={entry} />;
   if (category === 'pdf') return <PdfViewer entry={entry} />;
+  if (category === 'docx') {
+    return <DocxViewer src={contentUrl(entry)} size={entry.size} downloadHref={downloadUrl(entry)} />;
+  }
   if (category === 'video') {
     return <video src={contentUrl(entry)} controls className="max-h-full max-w-full rounded-xl bg-black" preload="metadata" />;
   }
@@ -259,7 +268,7 @@ export function PreviewModal({
   if (!entry) return null;
   return (
     <Dialog open={open} onOpenChange={(value) => !value && close()}>
-      <DialogContent hideClose className="flex h-[100dvh] w-screen max-w-none flex-col gap-0 rounded-none border-0 bg-background p-0">
+      <DialogContent hideClose className="flex h-[100dvh] max-h-none w-screen max-w-none flex-col gap-0 rounded-none border-0 bg-background p-0">
         <DialogTitle className="sr-only">Preview {entry.name}</DialogTitle>
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-3 sm:px-4">
           <Button variant="ghost" size="icon" onClick={close} aria-label="Close preview">

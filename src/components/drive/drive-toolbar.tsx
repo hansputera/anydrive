@@ -70,7 +70,7 @@ export function DriveToolbar({
   const selectionMode = entries.length > 0;
 
   return (
-    <div className="flex min-h-16 flex-wrap items-center gap-2 border-b border-border/60 px-3 py-2 sm:px-4" data-testid="drive-toolbar">
+    <div className={cn('flex min-h-16 flex-wrap items-center gap-2 border-b border-border/60 px-3 py-2 sm:px-4', selectionMode && 'motion-toolbar-selection')} data-testid="drive-toolbar">
       {selectionMode ? (
         <>
           <Button variant="ghost" size="icon" onClick={onClear} aria-label="Clear selection">
@@ -86,7 +86,7 @@ export function DriveToolbar({
           <Button variant="ghost" size="icon" aria-label="Download selected" disabled={!files.length} onClick={() => actions.onDownload(files)}>
             <Download className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Share selected" disabled={!files.length} onClick={() => actions.onShare(files)}>
+          <Button variant="ghost" size="icon" aria-label="Share selected" disabled={!entries.length} onClick={() => actions.onShare(entries)}>
             <Share2 className="h-4 w-4" />
           </Button>
           <DropdownMenu>

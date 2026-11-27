@@ -99,9 +99,30 @@ export type MetaResponse = {
   metadata: Record<string, string>;
 };
 
-export type ShareLink = {
+export type ShareAccess = 'anyone' | 'restricted';
+export type ShareRole = 'viewer' | 'editor';
+export type ShareKind = 'file' | 'folder';
+
+export type ShareTargetInput =
+  | { kind: 'file'; providerId: string; key: string; name: string }
+  | { kind: 'folder'; path: string; name: string };
+
+export type ShareView = {
+  id: string;
+  kind: ShareKind;
   name: string;
-  providerName: string;
+  path: string;
+  providerId: string | null;
+  access: ShareAccess;
+  role: ShareRole;
+  allowedEmails: string[];
+  expiresAt: string | null;
+  createdAt: string;
+  ownerUid: string;
+  ownerName: string;
+  ownerEmail: string;
   url: string;
-  expiresAt: string;
 };
+
+export type PublicShareView = Omit<ShareView, 'ownerUid' | 'allowedEmails'>;
+

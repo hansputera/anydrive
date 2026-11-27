@@ -52,9 +52,11 @@ export async function uploadFile(
     onProgress: (progress: number) => void;
     onProvider?: (name: string) => void;
     onUploadId?: (id: string) => void;
+    apiBase?: string;
   },
 ): Promise<FileEntry> {
-  const init = await postJson<InitUploadResponse>('/api/upload/init', {
+  const apiBase = options.apiBase ?? '/api/upload';
+  const init = await postJson<InitUploadResponse>(`${apiBase}/init`, {
     path,
     name: file.name,
     size: file.size,
@@ -76,7 +78,7 @@ export async function uploadFile(
         options.signal,
       );
       options.onProgress(100);
-      const response = await postJson<{ entry: FileEntry }>('/api/upload/finalize', { uploadId: init.uploadId });
+      const response = await postJson<{ entry: FileEntry }>(`${apiBase}/finalize`, { uploadId: init.uploadId });
       return response.entry;
     }
 
@@ -92,7 +94,7 @@ export async function uploadFile(
         cursor += 1;
         if (partNumber > partCount) return;
         const chunk = file.slice((partNumber - 1) * partSize, Math.min(file.size, partNumber * partSize));
-        const urls = await postJson<{ parts: UploadPartUrl[] }>('/api/upload/parts', {
+        const urls = await postJson<{ parts: UploadPartUrl[] }>(`${apiBase}/parts`, {
           uploadId: init.uploadId,
           partNumbers: [partNumber],
         });
@@ -121,7 +123,7 @@ export async function uploadFile(
     });
     await Promise.all(workers);
     options.onProgress(99);
-    const completed = await postJson<{ entry: FileEntry }>('/api/upload/complete', {
+    const completed = await postJson<{ entry: FileEntry }>(`${apiBase}/complete`, {
       uploadId: init.uploadId,
       parts: parts.sort((a, b) => a.partNumber - b.partNumber),
     });
@@ -129,7 +131,7 @@ export async function uploadFile(
     return completed.entry;
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
-      await postJson('/api/upload/abort', { uploadId: init.uploadId }).catch(() => undefined);
+      await postJson(`${apiBase}/abort`, { uploadId: init.uploadId }).catch(() => undefined);
     }
     throw error;
   }

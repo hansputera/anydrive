@@ -43,7 +43,7 @@ export function extensionOf(name: string): string {
   return name.slice(index + 1).toLowerCase();
 }
 
-export type FileCategory = 'image' | 'pdf' | 'video' | 'audio' | 'text' | 'archive' | 'other';
+export type FileCategory = 'image' | 'pdf' | 'docx' | 'video' | 'audio' | 'text' | 'archive' | 'other';
 
 const IMAGE: Record<string, true> = { png: true, jpg: true, jpeg: true, gif: true, webp: true, avif: true, bmp: true, svg: true };
 const VIDEO: Record<string, true> = { mp4: true, webm: true, ogg: true, mov: true, m4v: true };
@@ -59,6 +59,12 @@ export function fileCategoryOf(name: string, contentType?: string | null): FileC
   const ext = extensionOf(name);
   if (IMAGE[ext] || contentType?.startsWith('image/')) return 'image';
   if (ext === 'pdf' || contentType === 'application/pdf') return 'pdf';
+  if (
+    ext === 'docx' ||
+    contentType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  ) {
+    return 'docx';
+  }
   if (VIDEO[ext] || contentType?.startsWith('video/')) return 'video';
   if (AUDIO[ext] || contentType?.startsWith('audio/')) return 'audio';
   if (TEXT[ext] || contentType?.startsWith('text/')) return 'text';

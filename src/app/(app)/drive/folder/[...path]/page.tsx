@@ -6,8 +6,14 @@ export const dynamic = 'force-dynamic';
 export default async function FolderPage({ params }: { params: Promise<{ path: string[] }> }) {
   const { path } = await params;
   if (!Array.isArray(path) || !path.length) notFound();
+  let decoded: string[];
+  try {
+    decoded = path.map((segment) => decodeURIComponent(segment));
+  } catch {
+    notFound();
+  }
   if (
-    path.some(
+    decoded.some(
       (segment) =>
         !segment ||
         segment === '.' ||
@@ -19,5 +25,5 @@ export default async function FolderPage({ params }: { params: Promise<{ path: s
   ) {
     notFound();
   }
-  return <DriveBrowser path={`${path.join('/')}/`} />;
+  return <DriveBrowser path={`${decoded.join('/')}/`} />;
 }

@@ -147,6 +147,7 @@ export async function listUnified(
           const key = stripProviderPrefix(provider.prefix, item.Key);
           if (!key.startsWith(prefix)) continue;
           if (item.Key.endsWith('/')) {
+            if (key === prefix) continue;
             entries.push(folderFromPath(key, provider, item.LastModified?.toISOString() ?? null));
             continue;
           }

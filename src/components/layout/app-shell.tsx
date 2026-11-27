@@ -22,6 +22,7 @@ import {
   Sun,
   Trash2,
   Upload,
+  Users,
   X,
 } from 'lucide-react';
 import { signOut } from 'firebase/auth';
@@ -54,6 +55,7 @@ type AppShellProps = { user: SessionUser; children: React.ReactNode };
 const NAV = [
   { href: '/drive', label: 'My Drive', icon: HardDrive, exact: true },
   { href: '/drive/starred', label: 'Starred', icon: Star },
+  { href: '/drive/shared', label: 'Shared with me', icon: Users },
   { href: '/drive/trash', label: 'Trash', icon: Trash2 },
 ];
 
@@ -386,10 +388,10 @@ export function AppShell({ user, children }: AppShellProps) {
               <button
                 type="button"
                 aria-label="Close navigation"
-                className="absolute inset-0 bg-black/35"
+                className="motion-overlay absolute inset-0 bg-black/35"
                 onClick={() => setSidebarOpen(false)}
               />
-              <div className="absolute left-0 top-0 h-full w-[280px] bg-surface shadow-float">{sidebar}</div>
+              <div className="motion-drawer-panel absolute left-0 top-0 h-full w-[280px] bg-surface shadow-float">{sidebar}</div>
             </div>
           )}
 
@@ -399,7 +401,7 @@ export function AppShell({ user, children }: AppShellProps) {
         </div>
 
         {searchOpen && (
-          <div className="fixed inset-0 z-50 bg-background md:hidden">
+          <div className="motion-search-overlay fixed inset-0 z-50 bg-background md:hidden">
             <div className="flex h-16 items-center gap-2 border-b border-border px-3">
               <div className="flex-1">
                 <SearchBox autoFocus onClose={() => setSearchOpen(false)} onNavigate={() => setSearchOpen(false)} />

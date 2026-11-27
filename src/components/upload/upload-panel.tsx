@@ -41,7 +41,7 @@ export function UploadPanel({
   const failed = rows.filter((row) => row.status === 'error').length;
   const title = active ? `Uploading ${active} item${active === 1 ? '' : 's'}` : failed ? `${failed} upload${failed === 1 ? '' : 's'} failed` : 'Uploads complete';
   return (
-    <div className="fixed inset-x-2 bottom-2 z-[70] rounded-2xl border border-border bg-background shadow-float sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[390px]" data-testid="upload-panel">
+    <div className="motion-upload-panel fixed inset-x-2 bottom-2 z-40 rounded-2xl border border-border bg-background shadow-float sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[390px]" data-testid="upload-panel">
       <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
         <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => setOpen((value) => !value)}>
           {active ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <CheckCircle2 className="h-4 w-4 text-success" />}

@@ -35,7 +35,7 @@ function FilePreview({ entry }: { entry: Extract<DriveEntry, { kind: 'file' }> }
   if (raster.has(extensionOf(entry.name)) && entry.size < 10 * 1024 * 1024) {
     return (
       <img
-        src={`/api/files/content?providerId=${encodeURIComponent(entry.providerId)}&key=${encodeURIComponent(entry.key)}`}
+        src={`/api/files/content?providerId=${encodeURIComponent(entry.providerId)}&key=${encodeURIComponent(entry.key)}&variant=thumb`}
         alt=""
         className="max-h-56 w-full rounded-xl bg-surface-alt object-contain"
       />
@@ -145,7 +145,7 @@ export function DetailsBody({
           </>
         )}
         <Button variant="outline" onClick={() => onStar(entry)} aria-label={starred ? 'Unstar' : 'Star'}>
-          {starred ? <StarOff className="h-4 w-4" /> : <Star className="h-4 w-4" />}
+          {starred ? <StarOff className="motion-star-pop h-4 w-4" /> : <Star className="motion-star-pop h-4 w-4" />}
         </Button>
       </div>
       <Separator className="my-5" />

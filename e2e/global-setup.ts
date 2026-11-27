@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 import {
   CreateBucketCommand,
   DeleteObjectsCommand,
@@ -11,7 +13,7 @@ import {
 export const TEST_EMAIL = 'test@example.com';
 export const TEST_PASSWORD = 'anydrive-test-password';
 export const MINIO_ENDPOINT = 'http://127.0.0.1:9000';
-export const TEST_BUCKETS = ['anydrive', 'anydrive2'];
+export const TEST_BUCKETS = ['anydrive-e2e', 'anydrive-e2e-2'];
 
 function loadEnv(): void {
   const envPath = path.resolve(process.cwd(), '.env.local');
@@ -75,6 +77,12 @@ async function seedAuthUser(): Promise<string> {
   return signInBody.localId;
 }
 
+async function clearTestUser(uid: string, projectId: string): Promise<void> {
+  const app = getApps()[0] ?? initializeApp({ projectId });
+  const db = getFirestore(app);
+  await db.recursiveDelete(db.doc(`users/${uid}`));
+}
+
 async function setupBuckets(keepObjects = false): Promise<void> {
   const client = new S3Client({
     region: 'us-east-1',
@@ -112,10 +120,7 @@ export default async function globalSetup(): Promise<void> {
   process.env.FIREBASE_AUTH_EMULATOR_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9099';
   process.env.FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
   const projectId = process.env.FIREBASE_PROJECT_ID || 'demo-anydrive';
-  if (!process.env.E2E_KEEP) {
-    await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${projectId}/accounts`, { method: 'DELETE' });
-    await fetch(`http://127.0.0.1:8080/emulator/v1/projects/${projectId}/databases/(default)/documents`, { method: 'DELETE' });
-  }
-  await seedAuthUser();
+  const testUid = await seedAuthUser();
+  if (!process.env.E2E_KEEP) await clearTestUser(testUid, projectId);
   await setupBuckets(Boolean(process.env.E2E_KEEP));
 }

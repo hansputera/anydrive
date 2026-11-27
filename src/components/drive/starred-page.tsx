@@ -84,7 +84,7 @@ export function StarredPage() {
           anchor.click();
           anchor.remove();
         }),
-    onShare: (targets) => setShareEntries(targets.filter((entry) => entry.kind === 'file')),
+    onShare: (targets) => setShareEntries(targets),
     onMove: (targets) => setMoveEntries(targets),
     onRename: (entry) => setRenameEntry(entry),
     onTrash: (targets) => setTrashEntries(targets),
@@ -127,22 +127,26 @@ export function StarredPage() {
             description="Star files and folders to keep them within easy reach."
             action={<Button onClick={() => router.push('/drive')}>Go to My Drive</Button>}
           />
-        ) : layout === 'grid' ? (
-          <EntryGrid
-            entries={entries}
-            selected={selected}
-            actions={actions}
-            onSelect={(entry, event) => select(entries, entry, { toggle: Boolean((event as React.MouseEvent).metaKey || (event as React.MouseEvent).ctrlKey) || !('type' in event) })}
-            onContextOpen={(entry) => { if (!selected.has(entry.id)) select(entries, entry); }}
-          />
         ) : (
-          <EntryList
-            entries={entries}
-            selected={selected}
-            actions={actions}
-            onSelect={(entry, event) => select(entries, entry, { toggle: Boolean((event as React.MouseEvent).metaKey || (event as React.MouseEvent).ctrlKey) || !('type' in event) })}
-            onContextOpen={(entry) => { if (!selected.has(entry.id)) select(entries, entry); }}
-          />
+          <div key={layout} className="motion-content-enter">
+            {layout === 'grid' ? (
+              <EntryGrid
+                entries={entries}
+                selected={selected}
+                actions={actions}
+                onSelect={(entry, event) => select(entries, entry, { toggle: Boolean((event as React.MouseEvent).metaKey || (event as React.MouseEvent).ctrlKey) || !('type' in event) })}
+                onContextOpen={(entry) => { if (!selected.has(entry.id)) select(entries, entry); }}
+              />
+            ) : (
+              <EntryList
+                entries={entries}
+                selected={selected}
+                actions={actions}
+                onSelect={(entry, event) => select(entries, entry, { toggle: Boolean((event as React.MouseEvent).metaKey || (event as React.MouseEvent).ctrlKey) || !('type' in event) })}
+                onContextOpen={(entry) => { if (!selected.has(entry.id)) select(entries, entry); }}
+              />
+            )}
+          </div>
         )}
       </div>
       <RenameDialog entry={renameEntry} onOpenChange={(open) => !open && setRenameEntry(null)} />

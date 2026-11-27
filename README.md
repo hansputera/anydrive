@@ -7,7 +7,9 @@ AnyDrive is a unified drive over multiple S3-compatible storage providers. Sign 
 - Firestore metadata through Admin SDK only; browser access is denied by rules
 - AES-256-GCM encrypted provider secrets
 - Direct browser-to-S3 uploads with presigned single PUT and multipart URLs
-- Unified folders, provider badges, search, stars, trash, rename/move, share links, previews
+- Unified folders, provider badges, search, stars, trash, rename/move
+- Previews for images, PDF, DOCX, text, audio, and video, including public share pages
+- Public share links with email whitelists, folder browsing and editor uploads, expiry, and revoke
 - R2 free-tier tracking per account with automatic upload failover
 
 ## Architecture
@@ -26,6 +28,7 @@ flowchart LR
 - Folder listings from all enabled providers are merged by logical path; duplicate files in different providers stay distinct.
 - Uploads go directly from the browser to the selected bucket. The server signs URLs and records each upload. Bucket CORS must allow the app origin, `PUT`, and expose `ETag`.
 - Downloads use short-lived presigned URLs. Previews stream through an authenticated, Range-capable proxy, so bucket CORS is not required for reads.
+- Raster images under 25 MB are converted to WebP at 480 px for thumbnails and 1920 px for full previews when the result is smaller. Downloads always return the original object. Transformed previews use private browser caching for 10 minutes.
 - Trash is a Firestore overlay. Trashing hides files without moving or copying objects; purge performs the real S3 deletes.
 
 ## Requirements
@@ -69,7 +72,7 @@ cp .env.example .env.local
 | `FIREBASE_CLIENT_EMAIL` | yes | Admin SDK service account |
 | `FIREBASE_PRIVATE_KEY` | yes | Admin SDK key; literal `\n` is accepted |
 | `CREDENTIAL_ENCRYPTION_KEY` | yes | AES key material; generate with `openssl rand -base64 32` |
-| `NEXT_PUBLIC_APP_URL` | yes | Public origin, used for CSRF checks and CORS docs |
+| `NEXT_PUBLIC_APP_URL` | yes | Public origin, used for CSRF checks, CORS docs, and share links |
 | `R2_WARNING_PERCENT` | no | Warning threshold, default `70` |
 | `R2_PAUSE_PERCENT` | no | Upload pause threshold, default `80`, clamped at/above warning |
 | `ALLOW_PRIVATE_S3_ENDPOINTS` | no | Permit private/loopback endpoints for trusted self-hosting |
@@ -185,6 +188,15 @@ Behavior:
 - Provider endpoint/bucket/prefix changes are blocked while trash or pending uploads depend on the old identity.
 - Cross-provider file moves are not offered. Folder moves still apply to every provider containing that folder.
 
+## Sharing
+
+- Files and folders can be shared through a public link. Folder links browse the merged folder tree and include nested files.
+- **Restricted** links require Firebase sign-in with an invited email. **Anyone with the link** links work without sign-in and are bearer secrets.
+- Folder links are view-only by default. An **Editor** link can upload new files but cannot delete, rename, or move existing content.
+- Links support 1-hour, 24-hour, 7-day, 30-day, and no-expiry settings. Revoke immediately deletes the token index and email access records.
+- Renaming or moving an owner file/folder updates its existing share target, so issued links keep working. Trashed or deleted files return a closed-link error.
+- Set `NEXT_PUBLIC_APP_URL` to the deployed origin; generated share URLs and CSRF checks use it.
+
 ## Folder and provider limits
 
 - 20 providers per user.
@@ -258,7 +270,7 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-The E2E helper creates the test user, clears the test user's Firestore data, and empties test buckets. Full browser upload/preview tests require the app and S3 CORS to be configured as above.
+The E2E helper creates the owner test user, clears only that user's Firestore subtree, and empties its dedicated `anydrive-e2e` buckets. Other emulator users and buckets are left untouched. The sharing spec also seeds an invited user, then exercises folder invites, guest upload, public file preview, shared-with-me, and revoke. Full browser upload/preview tests require the app and S3 CORS to be configured as above.
 
 ## Security notes
 
@@ -268,7 +280,8 @@ The E2E helper creates the test user, clears the test user's Firestore data, and
 - Provider secrets are encrypted with AES-256-GCM and an AAD bound to the user and provider ID.
 - Provider endpoints are checked against private/link-local/loopback/metadata hosts. Production also resolves DNS and rejects private addresses. `ALLOW_PRIVATE_S3_ENDPOINTS` and `ALLOW_INSECURE_S3_ENDPOINTS` are explicit self-hosting escapes; use them only with an egress firewall you control. DNS rebinding cannot be fully prevented in-process.
 - Preview/proxy responses ignore the object's stored MIME type. Only safe raster images, PDF, video/audio, and plain text are served with safe types. HTML/SVG are forced to text; unknown types download as `application/octet-stream`. Responses set `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`.
-- Share links are bearer secrets. They expire after 1 hour, 24 hours, or 7 days and are not stored in Firestore.
+- DOCX previews fetch the attachment, convert it to HTML in the browser with Mammoth, then sanitize the result with DOMPurify before rendering. The 20 MB cap keeps conversion local. Embedded macros and objects are not executed; external document links remain ordinary links.
+- Share links use 256-bit random tokens. Only token hashes are indexed; owner share records keep the token so links can be copied. Restricted links require Firebase sign-in with an invited email; anyone links are bearer secrets. Links can expire after 1 hour, 24 hours, 7 days, or 30 days, or have no expiry. Revoking deletes the link index and access records immediately.
 - Rotating `CREDENTIAL_ENCRYPTION_KEY` invalidates stored provider secrets.
 
 ## Troubleshooting

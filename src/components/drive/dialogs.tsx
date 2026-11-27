@@ -7,13 +7,21 @@ import {
   Copy,
   Folder,
   FolderInput,
+  Globe2,
   Loader2,
-  Link2,
+  Lock,
+  Mail,
+  Plus,
+  Shield,
+  Trash2,
+  Users,
+  X,
   ChevronRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { postJson, ApiClientError } from '@/lib/api/client';
-import type { DriveEntry, ShareLink } from '@/types/drive';
+import { apiFetch, postJson, ApiClientError } from '@/lib/api/client';
+import { formatDate } from '@/lib/utils';
+import type { DriveEntry, ShareTargetInput, ShareView } from '@/types/drive';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -381,28 +389,98 @@ export function ShareDialog({
   entries: DriveEntry[] | null;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [expiry, setExpiry] = useState('86400');
+  const [access, setAccess] = useState<'restricted' | 'anyone'>('restricted');
+  const [role, setRole] = useState<'viewer' | 'editor'>('viewer');
+  const [expiry, setExpiry] = useState('604800');
+  const [emailInput, setEmailInput] = useState('');
+  const [emails, setEmails] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [loadingShares, setLoadingShares] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [links, setLinks] = useState<ShareLink[]>([]);
-  const files = (entries ?? []).filter((entry): entry is Extract<DriveEntry, { kind: 'file' }> => entry.kind === 'file');
+  const [existing, setExisting] = useState<ShareView[]>([]);
+  const [revoking, setRevoking] = useState<ShareView | null>(null);
+  const queryClient = useQueryClient();
+  const selected = useMemo(() => entries ?? [], [entries]);
+  const hasFolder = selected.some((entry) => entry.kind === 'folder');
+  const visibleShares = useMemo(() => {
+    const keys = new Set(
+      selected.map((entry) =>
+        entry.kind === 'file' ? `file:${entry.providerId}:${entry.key}` : `folder:${entry.path}`,
+      ),
+    );
+    return existing.filter((share) =>
+      keys.has(share.kind === 'file' ? `file:${share.providerId}:${share.path}` : `folder:${share.path}`),
+    );
+  }, [existing, selected]);
 
   useEffect(() => {
-    if (entries) {
-      setLinks([]);
-      setError(null);
-    }
+    if (!selected.length) return;
+    setAccess('restricted');
+    setRole('viewer');
+    setExpiry('604800');
+    setEmailInput('');
+    setEmails([]);
+    setError(null);
+    setRevoking(null);
+    setLoadingShares(true);
+    let cancelled = false;
+    void apiFetch<{ shares: ShareView[] }>('/api/shares')
+      .then((response) => {
+        if (!cancelled) setExisting(response.shares);
+      })
+      .catch(() => {
+        if (!cancelled) setExisting([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingShares(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // The dialog reloads access state whenever a new target is opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries]);
 
-  async function generate() {
+  function addEmail() {
+    const email = emailInput.trim().toLowerCase();
+    if (!email) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError('Enter a valid email address.');
+      return;
+    }
+    if (emails.includes(email)) {
+      setEmailInput('');
+      return;
+    }
+    setEmails((current) => [...current, email]);
+    setEmailInput('');
+    setError(null);
+  }
+
+  async function createShares() {
+    if (!selected.length) return;
+    if (selected.length > 20) {
+      setError('Share up to 20 selected items at once.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const response = await postJson<{ links: ShareLink[] }>('/api/files/share', {
-        files: files.map((file) => ({ providerId: file.providerId, key: file.key })),
-        expiresInSeconds: Number(expiry),
+      const targets: ShareTargetInput[] = selected.map((entry) =>
+        entry.kind === 'file'
+          ? { kind: 'file', providerId: entry.providerId, key: entry.key, name: entry.name }
+          : { kind: 'folder', path: entry.path, name: entry.name },
+      );
+      const response = await postJson<{ shares: ShareView[] }>('/api/shares', {
+        targets,
+        access,
+        role: hasFolder ? role : 'viewer',
+        allowedEmails: access === 'restricted' ? emails : [],
+        expiresInSeconds: expiry === 'never' ? null : Number(expiry),
       });
-      setLinks(response.links);
+      setExisting((current) => [...response.shares, ...current]);
+      await queryClient.invalidateQueries({ queryKey: ['shares'] });
+      toast.success(response.shares.length === 1 ? 'Share link ready' : `${response.shares.length} share links ready`);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -419,70 +497,198 @@ export function ShareDialog({
     }
   }
 
+  async function revoke(share: ShareView) {
+    try {
+      await apiFetch(`/api/shares/${share.id}`, { method: 'DELETE' });
+      setExisting((current) => current.filter((item) => item.id !== share.id));
+      setRevoking(null);
+      await queryClient.invalidateQueries({ queryKey: ['shares'] });
+      toast.success('Sharing stopped');
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  }
+
+  function accessLabel(share: ShareView) {
+    return share.access === 'anyone' ? 'Anyone with the link' : `${share.allowedEmails.length} invited`;
+  }
+
   return (
     <Dialog open={Boolean(entries)} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Share {files.length === 1 ? `“${files[0]?.name}”` : `${files.length} files`}</DialogTitle>
+          <DialogTitle>
+            Share {selected.length === 1 ? `“${selected[0]?.name}”` : `${selected.length} items`}
+          </DialogTitle>
           <DialogDescription>
-            Anyone with a link can open the file until it expires. Links are bearer secrets; only share them with people you trust.
+            Share a file, or a folder that other people can browse. Editors can add files to shared folders.
           </DialogDescription>
         </DialogHeader>
-        <div className="flex items-end gap-2">
-          <div className="flex-1 space-y-1.5">
-            <Label>Link expires</Label>
-            <Select value={expiry} onValueChange={setExpiry}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="3600">In 1 hour</SelectItem>
-                <SelectItem value="86400">In 24 hours</SelectItem>
-                <SelectItem value="604800">In 7 days</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <Button onClick={generate} disabled={busy || !files.length}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />} Generate
-          </Button>
-        </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {links.length > 0 && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label>Links</Label>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => void copy(links.map((link) => link.url).join('\n'))}
+
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label>General access</Label>
+              <Select value={access} onValueChange={(value) => setAccess(value as 'restricted' | 'anyone')}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="restricted">
+                    <span className="flex items-center gap-2"><Lock className="h-3.5 w-3.5" /> Restricted</span>
+                  </SelectItem>
+                  <SelectItem value="anyone">
+                    <span className="flex items-center gap-2"><Globe2 className="h-3.5 w-3.5" /> Anyone with the link</span>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Permission</Label>
+              <Select
+                value={hasFolder ? role : 'viewer'}
+                onValueChange={(value) => setRole(value as 'viewer' | 'editor')}
+                disabled={!hasFolder}
               >
-                <Copy className="h-3.5 w-3.5" /> Copy all
-              </Button>
-            </div>
-            <div className="max-h-56 space-y-2 overflow-y-auto">
-              {links.map((link) => (
-                <div key={link.url} className="rounded-xl border border-border p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium">{link.name}</div>
-                      <div className="text-xs text-muted-foreground">{link.providerName}</div>
-                    </div>
-                    <Button variant="outline" size="sm" onClick={() => void copy(link.url)}>
-                      <Copy className="h-3.5 w-3.5" /> Copy
-                    </Button>
-                  </div>
-                  <div className="mt-2 truncate rounded-lg bg-surface-alt px-2 py-1.5 text-[11px] text-muted-foreground">{link.url}</div>
-                </div>
-              ))}
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="viewer"><span className="flex items-center gap-2"><Shield className="h-3.5 w-3.5" /> Viewer</span></SelectItem>
+                  <SelectItem value="editor"><span className="flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Editor — can upload</span></SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
-        )}
-        {entries?.some((entry) => entry.kind === 'folder') && (
-          <p className="flex items-start gap-2 rounded-lg bg-surface-alt p-3 text-xs text-muted-foreground">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            Folder sharing is not supported. Select individual files to generate links.
-          </p>
-        )}
+
+          {access === 'restricted' && (
+            <div className="space-y-2 rounded-xl border border-border p-3">
+              <Label htmlFor="share-email">Invite people by email</Label>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="share-email"
+                    value={emailInput}
+                    onChange={(event) => setEmailInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ',') {
+                        event.preventDefault();
+                        addEmail();
+                      }
+                    }}
+                    placeholder="name@example.com"
+                    className="pl-9"
+                    inputMode="email"
+                  />
+                </div>
+                <Button type="button" variant="outline" size="icon" onClick={addEmail} aria-label="Add email">
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+              {emails.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {emails.map((email) => (
+                    <span key={email} className="inline-flex items-center gap-1.5 rounded-full bg-surface-alt px-2.5 py-1 text-xs">
+                      {email}
+                      <button type="button" onClick={() => setEmails((current) => current.filter((item) => item !== email))} aria-label={`Remove ${email}`}>
+                        <X className="h-3 w-3 text-muted-foreground hover:text-foreground" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                Only these email addresses can open the link. They must sign in with the matching account. People without access receive a permission error.
+              </p>
+            </div>
+          )}
+
+          <div className="flex items-end gap-3">
+            <div className="flex-1 space-y-1.5">
+              <Label>Link expires</Label>
+              <Select value={expiry} onValueChange={setExpiry}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="3600">In 1 hour</SelectItem>
+                  <SelectItem value="86400">In 24 hours</SelectItem>
+                  <SelectItem value="604800">In 7 days</SelectItem>
+                  <SelectItem value="2592000">In 30 days</SelectItem>
+                  <SelectItem value="never">No expiry</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Button onClick={() => void createShares()} disabled={busy} className="shrink-0">
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}
+              Create link
+            </Button>
+          </div>
+
+          {access === 'anyone' && hasFolder && role === 'editor' && (
+            <p className="flex items-start gap-2 rounded-lg bg-warning/10 p-3 text-xs text-warning">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              Anyone with this link can upload files into the shared folder. Only use this for trusted links.
+            </p>
+          )}
+
+          {error && <p className="text-sm text-destructive">{error}</p>}
+
+          {visibleShares.length > 0 && (
+            <div className="space-y-2 border-t border-border pt-4">
+              <div className="flex items-center justify-between">
+                <Label>Shared links</Label>
+                {visibleShares.length > 1 && (
+                  <Button variant="ghost" size="sm" onClick={() => void copy(visibleShares.map((share) => share.url).join('\n'))}>
+                    <Copy className="h-3.5 w-3.5" /> Copy all
+                  </Button>
+                )}
+              </div>
+              {loadingShares ? (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading existing shares…</div>
+              ) : (
+                visibleShares.map((share) => (
+                  <div key={share.id} className="rounded-xl border border-border p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-medium">{share.name}</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {share.kind === 'folder' ? 'Folder' : 'File'} · {accessLabel(share)} · {share.role === 'editor' ? 'Editor' : 'Viewer'} · {share.expiresAt ? `Expires ${formatDate(share.expiresAt)}` : 'No expiry'}
+                        </div>
+                      </div>
+                      <div className="flex gap-1">
+                        <Button size="sm" onClick={() => void copy(share.url)}>
+                          <Copy className="h-3.5 w-3.5" /> Copy link
+                        </Button>
+                        <Button variant="ghost" size="icon-sm" aria-label={`Stop sharing ${share.name}`} onClick={() => setRevoking(share)}>
+                          <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="mt-2 truncate rounded-lg bg-surface-alt px-2 py-1.5 text-[11px] text-muted-foreground">{share.url}</div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {selected.some((entry) => entry.kind === 'folder') && (
+            <p className="flex items-start gap-2 rounded-lg bg-surface-alt p-3 text-xs text-muted-foreground">
+              <Users className="mt-0.5 h-4 w-4 shrink-0" />
+              A folder link lets invited people browse and download its contents. Editors can upload new files; folder delete and rename require the owner.
+            </p>
+          )}
+        </div>
+
+        <AlertDialog open={Boolean(revoking)} onOpenChange={(open) => !open && setRevoking(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Stop sharing “{revoking?.name}”?</AlertDialogTitle>
+              <AlertDialogDescription>Existing links stop working immediately. The files stay in the drive.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={(event) => { event.preventDefault(); if (revoking) void revoke(revoking); }}>
+                Stop sharing
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </DialogContent>
     </Dialog>
   );

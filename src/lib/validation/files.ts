@@ -36,11 +36,6 @@ export const moveSchema = z.union([
   }),
 ]);
 
-export const shareSchema = z.object({
-  files: z.array(fileRefSchema).min(1).max(20),
-  expiresInSeconds: z.union([z.literal(3600), z.literal(86400), z.literal(604800)]).default(86400),
-});
-
 export const downloadQuerySchema = fileRefSchema;
 
 export const trashSchema = z.object({

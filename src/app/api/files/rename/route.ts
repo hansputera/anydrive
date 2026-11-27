@@ -4,6 +4,7 @@ import { ApiError, protectedRoute } from '@/lib/auth/api';
 import { getProviderConfig } from '@/lib/firestore/providers';
 import { assertActive } from '@/lib/firestore/trash';
 import { updateStarsForFileMove, updateStarsForFolderMove } from '@/lib/firestore/stars';
+import { updateSharesForFileMove, updateSharesForFolderMove } from '@/lib/shares';
 import { createProviderClient } from '@/lib/s3/client';
 import { copyObject, deleteObject } from '@/lib/s3/copy';
 import { headObject } from '@/lib/s3/operations';
@@ -58,6 +59,9 @@ export const POST = protectedRoute(async (req, user) => {
     });
     await deleteObject(user.uid, provider, client, providerKey(provider.prefix, key));
     await updateStarsForFileMove(user.uid, provider.id, key, targetKey);
+    await updateSharesForFileMove(user.uid, provider.id, key, targetKey, name).catch((error: unknown) =>
+      console.error('[shares] file rename sync failed', error instanceof Error ? error.message : 'failed'),
+    );
     bustUserCache(user.uid);
     return NextResponse.json({
       entry: {
@@ -90,6 +94,9 @@ export const POST = protectedRoute(async (req, user) => {
   if (plan.total === 0) throw new ApiError(404, 'NOT_FOUND', 'The folder no longer exists.');
   await executeFolderTransfer(user.uid, path, target, plan.plans);
   await updateStarsForFolderMove(user.uid, path, target);
+  await updateSharesForFolderMove(user.uid, path, target, name).catch((error: unknown) =>
+    console.error('[shares] folder rename sync failed', error instanceof Error ? error.message : 'failed'),
+  );
   bustUserCache(user.uid);
   return NextResponse.json({ path: target, moved: plan.total });
 });

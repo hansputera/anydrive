@@ -72,7 +72,21 @@ export function protectedRoute<T = Record<string, string | string[]>>(
       assertSameOrigin(req);
       const user = await requireApiUser(req);
       const response = await handler(req, user, context);
-      response.headers.set('Cache-Control', 'no-store');
+      if (!response.headers.has('Cache-Control')) response.headers.set('Cache-Control', 'no-store');
+      return response;
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
+}
+
+export function publicRoute<T = Record<string, string | string[]>>(
+  handler: (req: NextRequest, context: RouteContext<T>) => Promise<Response>,
+) {
+  return async (req: NextRequest, context: RouteContext<T>): Promise<Response> => {
+    try {
+      const response = await handler(req, context);
+      if (!response.headers.has('Cache-Control')) response.headers.set('Cache-Control', 'no-store');
       return response;
     } catch (error) {
       return errorResponse(error);

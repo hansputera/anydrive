@@ -59,7 +59,7 @@ function Thumbnail({ entry }: { entry: FileEntry }) {
   }
   return (
     <img
-      src={`/api/files/content?providerId=${encodeURIComponent(entry.providerId)}&key=${encodeURIComponent(entry.key)}`}
+      src={`/api/files/content?providerId=${encodeURIComponent(entry.providerId)}&key=${encodeURIComponent(entry.key)}&variant=thumb`}
       alt=""
       loading="lazy"
       onError={() => setFailed(true)}
@@ -89,11 +89,9 @@ function EntryMenuContent({
           <Download /> Download
         </ContextMenuItem>
       )}
-      {entry.kind === 'file' && (
-        <ContextMenuItem onSelect={() => actions.onShare(selected)}>
-          <Share2 /> Share {bulk ? `${selected.length} files` : ''}
-        </ContextMenuItem>
-      )}
+      <ContextMenuItem onSelect={() => actions.onShare(selected)}>
+        <Share2 /> Share{bulk ? ` ${selected.length} items` : entry.kind === 'folder' ? ' folder' : ''}
+      </ContextMenuItem>
       <ContextMenuItem onSelect={() => actions.onMove(selected)}>
         <FolderInput /> Move to
       </ContextMenuItem>
@@ -152,11 +150,9 @@ function EntryOverflow({
             <Download className="h-4 w-4" /> Download
           </DropdownMenuItem>
         )}
-        {entry.kind === 'file' && (
-          <DropdownMenuItem onSelect={() => actions.onShare(selected)}>
-            <Share2 className="h-4 w-4" /> Share{bulk ? ` ${selected.length} files` : ''}
-          </DropdownMenuItem>
-        )}
+        <DropdownMenuItem onSelect={() => actions.onShare(selected)}>
+          <Share2 className="h-4 w-4" /> Share{bulk ? ` ${selected.length} items` : entry.kind === 'folder' ? ' folder' : ''}
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => actions.onMove(selected)}>
           <FolderInput className="h-4 w-4" /> Move to
         </DropdownMenuItem>
@@ -204,7 +200,7 @@ export function EntryCard({ entry, selected, selection, actions, onSelect, onCon
           tabIndex={0}
           data-testid="drive-entry"
           className={cn(
-            'drive-card group relative flex cursor-default select-none flex-col rounded-2xl border border-transparent p-2 transition-colors',
+            'drive-card group relative flex cursor-default select-none flex-col rounded-2xl border border-transparent p-2 transition-[background-color,border-color,box-shadow] duration-150',
             selected ? 'bg-selected' : 'hover:bg-hover',
             dragOver && 'border-primary bg-accent',
           )}
@@ -245,7 +241,7 @@ export function EntryCard({ entry, selected, selection, actions, onSelect, onCon
 
           {entry.kind === 'folder' ? (
             <div className="flex flex-1 flex-col items-center justify-center px-2 pb-3 pt-3">
-              <FolderGlyph className="h-12 w-14 drop-shadow-sm" />
+              <FolderGlyph className={cn('h-12 w-14 drop-shadow-sm transition-transform duration-150', dragOver && 'scale-105')} />
               <div className="mt-3 flex w-full min-w-0 flex-col items-center gap-1.5 text-center">
                 <span className="line-clamp-2 w-full text-[13px] font-medium leading-4">{entry.name}</span>
                 {entry.providerIds.length > 1 ? (
