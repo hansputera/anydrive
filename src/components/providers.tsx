@@ -4,6 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
 import { useState } from 'react';
 import { Toaster } from 'sonner';
+import { installDomReconciliationGuard } from '@/lib/dom-guard';
+
+installDomReconciliationGuard();
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const [client] = useState(
