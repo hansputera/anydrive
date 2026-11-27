@@ -458,7 +458,9 @@ export async function authorizeShareRequest(
     if (authorization.requiresAuth) {
       throw new ApiError(401, 'SHARE_SIGN_IN_REQUIRED', authorization.reason);
     }
-    throw new ApiError(403, 'SHARE_ACCESS_DENIED', authorization.reason);
+    throw new ApiError(403, 'SHARE_ACCESS_DENIED', authorization.reason, {
+      signedInAs: user?.email ?? null,
+    });
   }
   if (options.requireEditor && authorization.role !== 'editor') {
     throw new ApiError(403, 'SHARE_VIEW_ONLY', 'This shared link is view-only.');

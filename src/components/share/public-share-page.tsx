@@ -52,12 +52,25 @@ async function readResponse(response: Response): Promise<unknown> {
   }
 }
 
-function errorMessage(body: unknown, status: number): string {
-  if (body && typeof body === 'object' && 'error' in body) {
-    const error = body.error;
-    if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') return error.message;
+type ShareError = { code: string | null; message: string | null; signedInAs: string | null };
+
+function shareError(body: unknown): ShareError {
+  const result: ShareError = { code: null, message: null, signedInAs: null };
+  if (!body || typeof body !== 'object' || !('error' in body)) return result;
+  const error = body.error;
+  if (!error || typeof error !== 'object') return result;
+  if ('code' in error && typeof error.code === 'string') result.code = error.code;
+  if ('message' in error && typeof error.message === 'string') result.message = error.message;
+  if (
+    'details' in error &&
+    error.details &&
+    typeof error.details === 'object' &&
+    'signedInAs' in error.details &&
+    typeof error.details.signedInAs === 'string'
+  ) {
+    result.signedInAs = error.details.signedInAs;
   }
-  return `Request failed (${status}).`;
+  return result;
 }
 
 export function PublicSharePage({ token }: { token: string }) {
@@ -66,6 +79,7 @@ export function PublicSharePage({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [signedInAs, setSignedInAs] = useState<string | null>(null);
   const [requiresAuth, setRequiresAuth] = useState(false);
   const [preview, setPreview] = useState<FileEntry | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -89,10 +103,10 @@ export function PublicSharePage({ token }: { token: string }) {
         });
         const body = (await readResponse(response)) as ShareResponse | { error?: { message?: string } } | null;
         if (!response.ok) {
-          if (body && typeof body === 'object' && 'error' in body && body.error && typeof body.error === 'object' && 'code' in body.error && body.error.code === 'SHARE_SIGN_IN_REQUIRED') {
-            setRequiresAuth(true);
-          }
-          throw new Error(errorMessage(body, response.status));
+          const info = shareError(body);
+          if (info.code === 'SHARE_SIGN_IN_REQUIRED') setRequiresAuth(true);
+          setSignedInAs(info.signedInAs);
+          throw new Error(info.message ?? `Request failed (${response.status}).`);
         }
         if (body && typeof body === 'object' && 'requiresAuth' in body) {
           setRequiresAuth(true);
@@ -100,6 +114,7 @@ export function PublicSharePage({ token }: { token: string }) {
           return;
         }
         setRequiresAuth(false);
+        setSignedInAs(null);
         if (cursor && data && 'entries' in data && body && 'entries' in body) {
           setData({ ...body, entries: [...data.entries, ...body.entries] });
         } else {
@@ -139,6 +154,20 @@ export function PublicSharePage({ token }: { token: string }) {
   const canUploadShared = Boolean(share?.kind === 'folder' && data && 'canUpload' in data && data.canUpload);
   const signInHref = `/login?next=${encodeURIComponent(`/s/${token}${path ? `?path=${encodeURIComponent(path)}` : ''}`)}`;
 
+  async function switchAccount() {
+    try {
+      const [{ signOut }, { getFirebaseAuth }] = await Promise.all([
+        import('firebase/auth'),
+        import('@/lib/firebase/client'),
+      ]);
+      await signOut(getFirebaseAuth());
+    } catch {
+      // The app session still needs clearing when the Firebase client is unavailable.
+    }
+    await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => undefined);
+    window.location.assign(signInHref);
+  }
+
   return (
     <main className="min-h-dvh bg-surface">
       <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border/60 bg-surface/95 px-4 backdrop-blur">
@@ -173,7 +202,19 @@ export function PublicSharePage({ token }: { token: string }) {
             <Shield className="mx-auto h-8 w-8 text-destructive" />
             <h1 className="mt-4 text-xl font-medium">Access unavailable</h1>
             <p className="mt-2 text-sm text-muted-foreground">{error}</p>
-            <Button variant="outline" className="mt-5" onClick={refresh}>Try again</Button>
+            {signedInAs && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                You are signed in as{' '}
+                <span className="font-medium text-foreground" translate="no">{signedInAs}</span>.
+                Ask the owner to invite this address, or sign in with the email that was invited.
+              </p>
+            )}
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              {signedInAs && (
+                <Button onClick={() => void switchAccount()}>Use a different account</Button>
+              )}
+              <Button variant="outline" onClick={refresh}>Try again</Button>
+            </div>
           </div>
         ) : share && data ? (
           <>

@@ -25,7 +25,9 @@ export const GET = publicRoute<{ token: string }>(async (req: NextRequest, conte
     if (authorization.requiresAuth) {
       return NextResponse.json({ requiresAuth: true, share: toPublicView(share) });
     }
-    throw new ApiError(403, 'SHARE_ACCESS_DENIED', authorization.reason);
+    throw new ApiError(403, 'SHARE_ACCESS_DENIED', authorization.reason, {
+      signedInAs: user?.email ?? null,
+    });
   }
 
   const url = new URL(req.url);
