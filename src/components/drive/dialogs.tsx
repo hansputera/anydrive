@@ -463,6 +463,10 @@ export function ShareDialog({
       setError('Share up to 20 selected items at once.');
       return;
     }
+    if (access === 'restricted' && emails.length === 0) {
+      setError('Add at least one email for a restricted share, or choose Anyone with the link.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {

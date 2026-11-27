@@ -251,8 +251,8 @@ export async function createShare(
 ): Promise<ShareView> {
   const normalized = await validateTarget(uid, target);
   const allowedEmails = normalizeShareEmails(settings.allowedEmails ?? []);
-  if (settings.access === 'restricted' && allowedEmails.length > MAX_EMAILS) {
-    throw new ApiError(400, 'TOO_MANY_EMAILS', `Share with at most ${MAX_EMAILS} people.`);
+  if (settings.access === 'restricted' && allowedEmails.length === 0) {
+    throw new ApiError(400, 'SHARE_EMAILS_REQUIRED', 'Add at least one email for a restricted share.');
   }
   const role: ShareRole = normalized.kind === 'file' ? 'viewer' : settings.role;
   const expiresIn = settings.expiresInSeconds;
@@ -306,6 +306,9 @@ export async function updateShare(
   const existing = await getOwnedShare(uid, id);
   if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Share not found.');
   const allowedEmails = normalizeShareEmails(settings.allowedEmails ?? []);
+  if (settings.access === 'restricted' && allowedEmails.length === 0) {
+    throw new ApiError(400, 'SHARE_EMAILS_REQUIRED', 'Add at least one email for a restricted share.');
+  }
   const role: ShareRole = existing.kind === 'file' ? 'viewer' : settings.role;
   const expiresAt =
     settings.expiresInSeconds && settings.expiresInSeconds > 0

@@ -282,7 +282,7 @@ Behavior:
 ## Sharing
 
 - Files and folders can be shared through a public link. Folder links browse the merged folder tree and include nested files.
-- **Restricted** links require Firebase sign-in with an invited email. **Anyone with the link** links work without sign-in and are bearer secrets.
+- **Restricted** links require Firebase sign-in with an invited email and at least one recipient email. **Anyone with the link** links work without sign-in and are bearer secrets.
 - Folder links are view-only by default. An **Editor** link can upload new files but cannot delete, rename, or move existing content.
 - Links support 1-hour, 24-hour, 7-day, 30-day, and no-expiry settings. Revoke immediately deletes the token index and email access records.
 - Renaming or moving an owner file/folder updates its existing share target, so issued links keep working. Trashed or deleted files return a closed-link error.
