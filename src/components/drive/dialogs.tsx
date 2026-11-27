@@ -21,7 +21,7 @@ import {
 import { toast } from 'sonner';
 import { apiFetch, postJson, ApiClientError } from '@/lib/api/client';
 import { formatDate } from '@/lib/utils';
-import type { DriveEntry, ShareTargetInput, ShareView } from '@/types/drive';
+import type { DriveEntry, ShareRecipient, ShareRole, ShareTargetInput, ShareView } from '@/types/drive';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -393,7 +393,7 @@ export function ShareDialog({
   const [role, setRole] = useState<'viewer' | 'editor'>('viewer');
   const [expiry, setExpiry] = useState('604800');
   const [emailInput, setEmailInput] = useState('');
-  const [emails, setEmails] = useState<string[]>([]);
+  const [recipients, setRecipients] = useState<ShareRecipient[]>([]);
   const [busy, setBusy] = useState(false);
   const [loadingShares, setLoadingShares] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -419,7 +419,7 @@ export function ShareDialog({
     setRole('viewer');
     setExpiry('604800');
     setEmailInput('');
-    setEmails([]);
+    setRecipients([]);
     setError(null);
     setRevoking(null);
     setLoadingShares(true);
@@ -448,13 +448,19 @@ export function ShareDialog({
       setError('Enter a valid email address.');
       return;
     }
-    if (emails.includes(email)) {
+    if (recipients.some((recipient) => recipient.email === email)) {
       setEmailInput('');
       return;
     }
-    setEmails((current) => [...current, email]);
+    setRecipients((current) => [...current, { email, role: 'viewer' }]);
     setEmailInput('');
     setError(null);
+  }
+
+  function setRecipientRole(email: string, nextRole: ShareRole) {
+    setRecipients((current) => current.map((recipient) => (
+      recipient.email === email ? { ...recipient, role: nextRole } : recipient
+    )));
   }
 
   async function createShares() {
@@ -463,7 +469,7 @@ export function ShareDialog({
       setError('Share up to 20 selected items at once.');
       return;
     }
-    if (access === 'restricted' && emails.length === 0) {
+    if (access === 'restricted' && recipients.length === 0) {
       setError('Add at least one email for a restricted share, or choose Anyone with the link.');
       return;
     }
@@ -479,7 +485,8 @@ export function ShareDialog({
         targets,
         access,
         role: hasFolder ? role : 'viewer',
-        allowedEmails: access === 'restricted' ? emails : [],
+        allowedEmails: access === 'restricted' ? recipients.map((recipient) => recipient.email) : [],
+        recipients: access === 'restricted' ? recipients : [],
         expiresInSeconds: expiry === 'never' ? null : Number(expiry),
       });
       setExisting((current) => [...response.shares, ...current]);
@@ -514,7 +521,19 @@ export function ShareDialog({
   }
 
   function accessLabel(share: ShareView) {
-    return share.access === 'anyone' ? 'Anyone with the link' : `${share.allowedEmails.length} invited`;
+    const count = share.recipients?.length ?? share.allowedEmails.length;
+    return share.access === 'anyone' ? 'Anyone with the link' : `${count} invited`;
+  }
+
+  function roleLabel(share: ShareView) {
+    if (share.kind === 'file') return 'Viewer';
+    if (share.access === 'anyone') return share.role === 'editor' ? 'Editor' : 'Viewer';
+    const roles = new Set(
+      share.recipients?.length
+        ? share.recipients.map((recipient) => recipient.role)
+        : share.allowedEmails.map(() => share.role),
+    );
+    return roles.size === 1 ? (roles.has('editor') ? 'Editor' : 'Viewer') : 'Mixed roles';
   }
 
   return (
@@ -530,7 +549,7 @@ export function ShareDialog({
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className={`grid gap-3 ${access === 'anyone' ? 'sm:grid-cols-2' : ''}`}>
             <div className="space-y-1.5">
               <Label>General access</Label>
               <Select value={access} onValueChange={(value) => setAccess(value as 'restricted' | 'anyone')}>
@@ -545,20 +564,22 @@ export function ShareDialog({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label>Permission</Label>
-              <Select
-                value={hasFolder ? role : 'viewer'}
-                onValueChange={(value) => setRole(value as 'viewer' | 'editor')}
-                disabled={!hasFolder}
-              >
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="viewer"><span className="flex items-center gap-2"><Shield className="h-3.5 w-3.5" /> Viewer</span></SelectItem>
-                  <SelectItem value="editor"><span className="flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Editor — can upload</span></SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            {access === 'anyone' && (
+              <div className="space-y-1.5">
+                <Label>Permission</Label>
+                <Select
+                  value={hasFolder ? role : 'viewer'}
+                  onValueChange={(value) => setRole(value as 'viewer' | 'editor')}
+                  disabled={!hasFolder}
+                >
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="viewer"><span className="flex items-center gap-2"><Shield className="h-3.5 w-3.5" /> Viewer</span></SelectItem>
+                    <SelectItem value="editor"><span className="flex items-center gap-2"><Users className="h-3.5 w-3.5" /> Editor — can upload</span></SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
 
           {access === 'restricted' && (
@@ -586,20 +607,38 @@ export function ShareDialog({
                   <Plus className="h-4 w-4" />
                 </Button>
               </div>
-              {emails.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {emails.map((email) => (
-                    <span key={email} className="inline-flex items-center gap-1.5 rounded-full bg-surface-alt px-2.5 py-1 text-xs">
-                      {email}
-                      <button type="button" onClick={() => setEmails((current) => current.filter((item) => item !== email))} aria-label={`Remove ${email}`}>
-                        <X className="h-3 w-3 text-muted-foreground hover:text-foreground" />
+              {recipients.length > 0 && (
+                <div className="space-y-1.5">
+                  {recipients.map((recipient) => (
+                    <div key={recipient.email} className="flex flex-wrap items-center gap-2 rounded-lg bg-surface-alt px-2.5 py-2 text-xs">
+                      <span className="min-w-0 flex-1 truncate">{recipient.email}</span>
+                      {hasFolder ? (
+                        <Select value={recipient.role} onValueChange={(value) => setRecipientRole(recipient.email, value as ShareRole)}>
+                          <SelectTrigger className="h-7 w-[120px] text-[11px]" aria-label={`Role for ${recipient.email}`}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="viewer">Viewer</SelectItem>
+                            <SelectItem value="editor">Editor</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <span className="text-[11px] text-muted-foreground">Viewer</span>
+                      )}
+                      <button
+                        type="button"
+                        className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+                        onClick={() => setRecipients((current) => current.filter((item) => item.email !== recipient.email))}
+                        aria-label={`Remove ${recipient.email}`}
+                      >
+                        <X className="h-3.5 w-3.5" />
                       </button>
-                    </span>
+                    </div>
                   ))}
                 </div>
               )}
               <p className="text-[11px] text-muted-foreground">
-                Only these email addresses can open the link. They must sign in with the matching account. People without access receive a permission error.
+                Only these email addresses can open the link. They must sign in with the matching account. {hasFolder ? 'Set Viewer or Editor per person; files inside remain view-only.' : 'Files are always view-only.'}
               </p>
             </div>
           )}
@@ -652,7 +691,7 @@ export function ShareDialog({
                       <div className="min-w-0">
                         <div className="truncate text-sm font-medium">{share.name}</div>
                         <div className="text-[11px] text-muted-foreground">
-                          {share.kind === 'folder' ? 'Folder' : 'File'} · {accessLabel(share)} · {share.role === 'editor' ? 'Editor' : 'Viewer'} · {share.expiresAt ? `Expires ${formatDate(share.expiresAt)}` : 'No expiry'}
+                          {share.kind === 'folder' ? 'Folder' : 'File'} · {accessLabel(share)} · {roleLabel(share)} · {share.expiresAt ? `Expires ${formatDate(share.expiresAt)}` : 'No expiry'}
                         </div>
                       </div>
                       <div className="flex gap-1">

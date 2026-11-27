@@ -8,7 +8,6 @@ import { selectUploadProvider } from '@/lib/upload/routing';
 import {
   authorizeShare,
   getSharedFileEntry,
-  isShareEditor,
   resolveShareToken,
   shareSubpath,
   toPublicView,
@@ -52,7 +51,7 @@ export const GET = publicRoute<{ token: string }>(async (req: NextRequest, conte
   const cursor = url.searchParams.get('cursor');
   const refresh = url.searchParams.get('refresh') === '1';
   const listing = await listUnified(share.ownerUid, fullPath, cursor, refresh);
-  const editor = isShareEditor(share);
+  const editor = authorization.role === 'editor';
   let uploadUnavailableReason: string | null = 'This shared folder is view-only.';
   if (editor) {
     const availability = await selectUploadProvider(share.ownerUid, { sizeBytes: 0, estimatedClassAOps: 1 });

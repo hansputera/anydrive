@@ -75,7 +75,7 @@ test('sharing: folder invite, guest upload, public file, shared-with-me, revoke'
   await dialog.getByLabel('Invite people by email').fill(OTHER_EMAIL);
   await dialog.getByRole('button', { name: 'Add email' }).click();
   await expect(dialog.getByText(OTHER_EMAIL)).toBeVisible();
-  await dialog.getByRole('combobox').nth(1).click();
+  await dialog.getByRole('combobox', { name: `Role for ${OTHER_EMAIL}` }).click();
   await page.getByRole('option', { name: 'Editor' }).click();
   const shareResponse = page.waitForResponse(
     (response) => response.url().endsWith('/api/shares') && response.request().method() === 'POST',

@@ -14,6 +14,7 @@ export const PATCH = protectedRoute<{ id: string }>(async (req, user, context) =
       access: body.access,
       role: body.role,
       allowedEmails: body.allowedEmails,
+      recipients: body.recipients,
       expiresInSeconds: body.expiresInSeconds,
     }),
   });

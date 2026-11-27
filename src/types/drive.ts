@@ -102,6 +102,7 @@ export type MetaResponse = {
 export type ShareAccess = 'anyone' | 'restricted';
 export type ShareRole = 'viewer' | 'editor';
 export type ShareKind = 'file' | 'folder';
+export type ShareRecipient = { email: string; role: ShareRole };
 
 export type ShareTargetInput =
   | { kind: 'file'; providerId: string; key: string; name: string }
@@ -116,6 +117,7 @@ export type ShareView = {
   access: ShareAccess;
   role: ShareRole;
   allowedEmails: string[];
+  recipients: ShareRecipient[];
   expiresAt: string | null;
   createdAt: string;
   ownerUid: string;
@@ -124,5 +126,5 @@ export type ShareView = {
   url: string;
 };
 
-export type PublicShareView = Omit<ShareView, 'ownerUid' | 'allowedEmails'>;
+export type PublicShareView = Omit<ShareView, 'ownerUid' | 'allowedEmails' | 'recipients'>;
 

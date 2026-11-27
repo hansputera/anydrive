@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import {
   CreateBucketCommand,
@@ -129,6 +130,8 @@ export default async function globalSetup(): Promise<void> {
   process.env.FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
   const projectId = process.env.FIREBASE_PROJECT_ID || 'demo-anydrive';
   const testUid = await seedAuthUser();
+  const adminApp = getApps()[0] ?? initializeApp({ projectId });
+  await getAuth(adminApp).updateUser(testUid, { emailVerified: true });
   if (!process.env.E2E_KEEP) await clearTestUser(testUid, projectId);
   await seedProviderAdmins(projectId);
   await setupBuckets(Boolean(process.env.E2E_KEEP));

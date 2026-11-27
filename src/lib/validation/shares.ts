@@ -14,6 +14,11 @@ export const shareTargetSchema = z.union([
   }),
 ]);
 
+const shareRecipientSchema = z.object({
+  email: z.string().min(1).max(320),
+  role: z.union([z.literal('viewer'), z.literal('editor')]),
+});
+
 const expirySchema = z.union([
   z.null(),
   z.literal(0),
@@ -28,6 +33,7 @@ export const createSharesSchema = z.object({
   access: z.union([z.literal('anyone'), z.literal('restricted')]).default('restricted'),
   role: z.union([z.literal('viewer'), z.literal('editor')]).default('viewer'),
   allowedEmails: z.array(z.string().max(320)).max(50).default([]),
+  recipients: z.array(shareRecipientSchema).max(50).optional(),
   expiresInSeconds: expirySchema.default(604800),
 });
 
@@ -35,5 +41,6 @@ export const updateShareSchema = z.object({
   access: z.union([z.literal('anyone'), z.literal('restricted')]),
   role: z.union([z.literal('viewer'), z.literal('editor')]),
   allowedEmails: z.array(z.string().max(320)).max(50),
+  recipients: z.array(shareRecipientSchema).max(50).optional(),
   expiresInSeconds: expirySchema,
 });

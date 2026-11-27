@@ -22,6 +22,7 @@ export const POST = protectedRoute(async (req, user) => {
           access: body.access,
           role: body.role,
           allowedEmails: body.allowedEmails,
+          recipients: body.recipients,
           expiresInSeconds: body.expiresInSeconds,
         }),
       );

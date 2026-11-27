@@ -135,6 +135,7 @@ export function PublicSharePage({ token }: { token: string }) {
   }
 
   const share = data && 'share' in data ? data.share : null;
+  const canUploadShared = Boolean(share?.kind === 'folder' && data && 'canUpload' in data && data.canUpload);
   const signInHref = `/login?next=${encodeURIComponent(`/s/${token}${path ? `?path=${encodeURIComponent(path)}` : ''}`)}`;
 
   return (
@@ -196,8 +197,8 @@ export function PublicSharePage({ token }: { token: string }) {
                       {share.access === 'anyone' ? 'Anyone with the link' : 'Invited people only'}
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full bg-surface-alt px-2 py-0.5">
-                      {share.role === 'editor' ? <Users className="h-3 w-3" /> : <Shield className="h-3 w-3" />}
-                      {share.role === 'editor' ? 'Can upload' : 'View only'}
+                      {canUploadShared ? <Users className="h-3 w-3" /> : <Shield className="h-3 w-3" />}
+                      {canUploadShared ? 'Can upload' : 'View only'}
                     </span>
                     <span>{share.expiresAt ? `Expires ${formatDate(share.expiresAt)}` : 'No expiry'}</span>
                   </div>

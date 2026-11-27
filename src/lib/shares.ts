@@ -14,6 +14,7 @@ import type {
   PublicShareView,
   ShareAccess,
   ShareKind,
+  ShareRecipient,
   ShareRole,
   ShareTargetInput,
   ShareView,
@@ -29,11 +30,12 @@ export type ShareSettings = {
   access: ShareAccess;
   role: ShareRole;
   allowedEmails: string[];
+  recipients?: ShareRecipient[];
   expiresInSeconds: number | null;
 };
 
 export type ShareAuthorization =
-  | { ok: true; user: SessionUser | null }
+  | { ok: true; user: SessionUser | null; role: ShareRole }
   | { ok: false; requiresAuth: boolean; reason: string };
 
 const MAX_EMAILS = 50;
@@ -60,6 +62,30 @@ export function normalizeShareEmails(emails: string[]): string[] {
   return [...unique];
 }
 
+export function normalizeShareRecipients(
+  recipients: ShareRecipient[] | undefined,
+  allowedEmails: string[],
+  fallbackRole: ShareRole,
+): ShareRecipient[] {
+  const normalized = new Map<string, ShareRole>();
+  if (recipients?.length) {
+    for (const recipient of recipients) {
+      const email = normalizeShareEmails([recipient.email])[0];
+      if (!email) throw new ApiError(400, 'INVALID_EMAIL', 'Enter a valid email address.');
+      normalized.set(email, recipient.role === 'editor' ? 'editor' : 'viewer');
+      if (normalized.size > MAX_EMAILS) throw new ApiError(400, 'TOO_MANY_EMAILS', `Share with at most ${MAX_EMAILS} people.`);
+    }
+  } else {
+    for (const email of normalizeShareEmails(allowedEmails)) normalized.set(email, fallbackRole);
+  }
+  return [...normalized.entries()].map(([email, role]) => ({ email, role }));
+}
+
+export function shareRoleFor(share: StoredShare, email: string | null): ShareRole | null {
+  if (!email) return null;
+  return share.recipients.find((recipient) => recipient.email === email.trim().toLowerCase())?.role ?? null;
+}
+
 export function shareUrl(token: string): string {
   const base = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
   return `${base}/s/${token}`;
@@ -75,6 +101,7 @@ function toView(share: StoredShare): ShareView {
     access: share.access,
     role: share.role,
     allowedEmails: share.allowedEmails,
+    recipients: share.recipients,
     expiresAt: share.expiresAt,
     createdAt: share.createdAt,
     ownerUid: share.ownerUid,
@@ -103,6 +130,22 @@ export function toPublicView(share: StoredShare): PublicShareView {
 }
 
 function fromDoc(id: string, data: Record<string, unknown>): StoredShare {
+  const role: ShareRole = data.role === 'editor' ? 'editor' : 'viewer';
+  const allowedEmails = Array.isArray(data.allowedEmails)
+    ? data.allowedEmails.filter((email): email is string => typeof email === 'string')
+    : [];
+  const storedRecipients = Array.isArray(data.recipients)
+    ? data.recipients.flatMap((recipient): ShareRecipient[] => {
+        if (!recipient || typeof recipient !== 'object') return [];
+        const email = 'email' in recipient && typeof recipient.email === 'string' ? recipient.email.trim().toLowerCase() : '';
+        const recipientRole = 'role' in recipient && recipient.role === 'editor' ? 'editor' : 'viewer';
+        return email ? [{ email, role: recipientRole }] : [];
+      })
+    : [];
+  const recipients =
+    storedRecipients.length > 0
+      ? storedRecipients
+      : allowedEmails.map((email) => ({ email: email.trim().toLowerCase(), role }));
   return {
     id,
     kind: data.kind === 'folder' ? 'folder' : 'file',
@@ -110,8 +153,9 @@ function fromDoc(id: string, data: Record<string, unknown>): StoredShare {
     path: String(data.path ?? ''),
     providerId: typeof data.providerId === 'string' ? data.providerId : null,
     access: data.access === 'anyone' ? 'anyone' : 'restricted',
-    role: data.role === 'editor' ? 'editor' : 'viewer',
-    allowedEmails: Array.isArray(data.allowedEmails) ? (data.allowedEmails as string[]) : [],
+    role,
+    allowedEmails: recipients.map((recipient) => recipient.email),
+    recipients,
     expiresAt: typeof data.expiresAt === 'string' ? data.expiresAt : null,
     createdAt: String(data.createdAt ?? ''),
     ownerUid: String(data.ownerUid ?? ''),
@@ -199,7 +243,7 @@ async function writeAccessDocs(uid: string, share: StoredShare): Promise<void> {
   if (share.access !== 'restricted') return;
   const db = getAdminDb();
   const batch = db.batch();
-  for (const email of share.allowedEmails) {
+  for (const { email } of share.recipients) {
     batch.set(db.doc(accessDocPath(email, share.id)), {
       ownerUid: uid,
       shareId: share.id,
@@ -213,7 +257,7 @@ async function writeAccessDocs(uid: string, share: StoredShare): Promise<void> {
 async function deleteAccessDocs(_uid: string, share: StoredShare): Promise<void> {
   const db = getAdminDb();
   const batch = db.batch();
-  for (const email of share.allowedEmails) {
+  for (const { email } of share.recipients) {
     batch.delete(db.doc(accessDocPath(email, share.id)));
   }
   await batch.commit();
@@ -250,11 +294,23 @@ export async function createShare(
   settings: ShareSettings,
 ): Promise<ShareView> {
   const normalized = await validateTarget(uid, target);
-  const allowedEmails = normalizeShareEmails(settings.allowedEmails ?? []);
-  if (settings.access === 'restricted' && allowedEmails.length === 0) {
+  let recipients: ShareRecipient[] =
+    settings.access === 'restricted'
+      ? normalizeShareRecipients(settings.recipients, settings.allowedEmails ?? [], settings.role)
+      : [];
+  if (settings.access === 'restricted' && recipients.length === 0) {
     throw new ApiError(400, 'SHARE_EMAILS_REQUIRED', 'Add at least one email for a restricted share.');
   }
-  const role: ShareRole = normalized.kind === 'file' ? 'viewer' : settings.role;
+  if (normalized.kind === 'file') recipients = recipients.map((recipient) => ({ ...recipient, role: 'viewer' }));
+  const allowedEmails = recipients.map((recipient) => recipient.email);
+  const role: ShareRole =
+    normalized.kind === 'file'
+      ? 'viewer'
+      : settings.access === 'anyone'
+        ? settings.role
+        : recipients.every((recipient) => recipient.role === 'editor')
+          ? 'editor'
+          : 'viewer';
   const expiresIn = settings.expiresInSeconds;
   const expiresAt = expiresIn && expiresIn > 0 ? new Date(Date.now() + expiresIn * 1000).toISOString() : null;
   const id = randomUUID();
@@ -270,6 +326,7 @@ export async function createShare(
     access: settings.access,
     role,
     allowedEmails,
+    recipients,
     expiresAt,
     createdAt: now,
     ownerUid: uid,
@@ -305,11 +362,23 @@ export async function updateShare(
 ): Promise<ShareView> {
   const existing = await getOwnedShare(uid, id);
   if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Share not found.');
-  const allowedEmails = normalizeShareEmails(settings.allowedEmails ?? []);
-  if (settings.access === 'restricted' && allowedEmails.length === 0) {
+  let recipients: ShareRecipient[] =
+    settings.access === 'restricted'
+      ? normalizeShareRecipients(settings.recipients, settings.allowedEmails ?? [], settings.role)
+      : [];
+  if (settings.access === 'restricted' && recipients.length === 0) {
     throw new ApiError(400, 'SHARE_EMAILS_REQUIRED', 'Add at least one email for a restricted share.');
   }
-  const role: ShareRole = existing.kind === 'file' ? 'viewer' : settings.role;
+  if (existing.kind === 'file') recipients = recipients.map((recipient) => ({ ...recipient, role: 'viewer' }));
+  const allowedEmails = recipients.map((recipient) => recipient.email);
+  const role: ShareRole =
+    existing.kind === 'file'
+      ? 'viewer'
+      : settings.access === 'anyone'
+        ? settings.role
+        : recipients.every((recipient) => recipient.role === 'editor')
+          ? 'editor'
+          : 'viewer';
   const expiresAt =
     settings.expiresInSeconds && settings.expiresInSeconds > 0
       ? new Date(Date.now() + settings.expiresInSeconds * 1000).toISOString()
@@ -319,6 +388,7 @@ export async function updateShare(
     access: settings.access,
     role,
     allowedEmails,
+    recipients,
     expiresAt,
   };
   const db = getAdminDb();
@@ -327,6 +397,7 @@ export async function updateShare(
     access: updated.access,
     role: updated.role,
     allowedEmails: updated.allowedEmails,
+    recipients: updated.recipients,
     expiresAt: updated.expiresAt,
     updatedAt: new Date().toISOString(),
   });
@@ -365,11 +436,12 @@ export async function resolveShareToken(token: string): Promise<StoredShare | nu
 }
 
 export function authorizeShare(share: StoredShare, user: SessionUser | null): ShareAuthorization {
-  if (user?.uid === share.ownerUid) return { ok: true, user };
-  if (share.access === 'anyone') return { ok: true, user };
+  const folderEditor = (role: ShareRole): ShareRole => (share.kind === 'folder' ? role : 'viewer');
+  if (user?.uid === share.ownerUid) return { ok: true, user, role: folderEditor('editor') };
+  if (share.access === 'anyone') return { ok: true, user, role: folderEditor(share.role) };
   if (!user) return { ok: false, requiresAuth: true, reason: 'Sign in to view this shared item.' };
-  const email = user.email?.toLowerCase();
-  if (email && share.allowedEmails.includes(email)) return { ok: true, user };
+  const role = shareRoleFor(share, user.email);
+  if (role) return { ok: true, user, role: folderEditor(role) };
   return { ok: false, requiresAuth: false, reason: 'This item was not shared with your account.' };
 }
 
@@ -377,7 +449,7 @@ export async function authorizeShareRequest(
   req: Request,
   token: string,
   options: { requireEditor?: boolean } = {},
-): Promise<{ share: StoredShare; user: SessionUser | null }> {
+): Promise<{ share: StoredShare; user: SessionUser | null; role: ShareRole }> {
   const share = await resolveShareToken(token);
   if (!share) throw new ApiError(404, 'SHARE_NOT_FOUND', 'This share link is invalid or expired.');
   const user = await optionalApiUser(req);
@@ -388,14 +460,10 @@ export async function authorizeShareRequest(
     }
     throw new ApiError(403, 'SHARE_ACCESS_DENIED', authorization.reason);
   }
-  if (options.requireEditor && !isShareEditor(share)) {
+  if (options.requireEditor && authorization.role !== 'editor') {
     throw new ApiError(403, 'SHARE_VIEW_ONLY', 'This shared link is view-only.');
   }
-  return { share, user };
-}
-
-export function isShareEditor(share: StoredShare): boolean {
-  return share.kind === 'folder' && share.role === 'editor';
+  return { share, user, role: authorization.role };
 }
 
 export function shareSubpath(share: StoredShare, relative: string): string {
@@ -441,9 +509,11 @@ export async function listSharedWithMe(uid: string, email: string | null): Promi
     if (!ownerUid) continue;
     const share = await getOwnedShare(ownerUid, doc.id);
     if (!share || share.access !== 'restricted') continue;
-    if (!share.allowedEmails.includes(email.toLowerCase())) continue;
+    const role = shareRoleFor(share, email);
+    if (!role) continue;
     if (share.expiresAt && new Date(share.expiresAt).getTime() <= Date.now()) continue;
-    shares.push(toView(share));
+    const view = toView(share);
+    shares.push({ ...view, role, allowedEmails: [], recipients: [] });
   }
   return shares.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
