@@ -1,0 +1,11 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // All reads and writes go through the Next.js API using the Admin SDK.
+    // Admin SDK access bypasses these rules. Browser and untrusted clients are denied.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
