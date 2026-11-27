@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.secrets/
+.agents/
+.claude/
+skills-lock.json
+e2e/
+test-results/
+playwright-report/

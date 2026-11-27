@@ -42,18 +42,27 @@ flowchart LR
 
 ## Firebase setup
 
-1. Create a Firebase project.
-2. Authentication → Sign-in method: enable **Google** and **Email/Password**.
-3. Authentication → Settings → Authorized domains: add your app domain and `localhost`.
-4. Firestore Database: create a database.
-5. Project settings → Service accounts: generate a new private key for the Admin SDK.
-6. Deploy the closed rules:
+This repository targets the Firebase project **`my-is3`** (see `.firebaserc`). The registered web app is **AnyDrive**. Email/password and Google sign-in are configured in `firebase.json`.
+
+1. Enable the required APIs and create Firestore in the app's region. This deployment uses Standard edition in `asia-southeast2` (Jakarta).
+2. Configure Authentication providers and deploy them:
 
 ```bash
-firebase deploy --only firestore:rules
+npx -y firebase-tools@latest use my-is3
+npx -y firebase-tools@latest deploy --only auth
 ```
 
-`firestore.rules` denies all direct client reads and writes. The app uses the Admin SDK from server routes, which bypasses these rules.
+3. Deploy the closed Firestore rules and composite indexes:
+
+```bash
+npx -y firebase-tools@latest deploy --only firestore:rules,firestore:indexes
+```
+
+`firestore.rules` denies all direct client reads and writes. The app uses the Admin SDK from server routes, which bypasses these rules. The `providers` composite index is required for `enabled == true` ordered by `priority`. A new index must finish building before the first listing request succeeds.
+
+4. Authentication → Settings → Authorized domains must include `localhost` and the Vercel production hostname. For this deployment: `anydrive-five.vercel.app`.
+
+5. Project settings → Service accounts: generate an Admin SDK private key. Store it only in Vercel environment variables or an ignored local file; never commit it.
 
 ## Environment
 
@@ -82,6 +91,61 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST` | no | Browser Auth emulator |
 
 Never expose Admin credentials or `CREDENTIAL_ENCRYPTION_KEY` to the browser. Rotating or deleting the encryption key makes existing provider secrets unrecoverable; remove and re-add providers if that happens.
+
+## Deploy to Vercel
+
+The production deployment is linked to Vercel project **`anydrive`** on the Hobby plan:
+
+- Production: https://anydrive-five.vercel.app
+- Vercel inspection: https://vercel.com/sekuritaskanhanif-gmailcoms-projects/anydrive
+- Node.js 22, functions in `sin1`, Firestore in Jakarta
+- Firebase project `my-is3`, with Auth, Firestore, and Admin SDK
+
+Vercel runs the Next.js server and API routes. Firebase provides authentication, session verification, and Firestore. Bucket uploads still go directly from the browser to S3; Vercel never proxies upload bodies.
+
+### Production environment variables
+
+Set these in Vercel under **Settings → Environment Variables** for Production. The Firebase web values are public; the Admin private key and encryption key are secrets.
+
+| Variable | Value |
+| --- | --- |
+| `NEXT_PUBLIC_FIREBASE_API_KEY` | Firebase web app config |
+| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | `my-is3.firebaseapp.com` |
+| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | `my-is3` |
+| `NEXT_PUBLIC_FIREBASE_APP_ID` | Firebase web app ID |
+| `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Firebase sender ID |
+| `NEXT_PUBLIC_APP_URL` | `https://anydrive-five.vercel.app` |
+| `FIREBASE_PROJECT_ID` | `my-is3` |
+| `FIREBASE_CLIENT_EMAIL` | Admin SDK service account email |
+| `FIREBASE_PRIVATE_KEY` | Admin SDK private key; literal `\n` is accepted |
+| `CREDENTIAL_ENCRYPTION_KEY` | 32 random bytes, base64 encoded |
+| `R2_WARNING_PERCENT` | `70` |
+| `R2_PAUSE_PERCENT` | `80` |
+| `ALLOW_PRIVATE_S3_ENDPOINTS` | `false` |
+| `ALLOW_INSECURE_S3_ENDPOINTS` | `false` |
+
+Do not set any `*_EMULATOR_HOST` variable in production. Keep `CREDENTIAL_ENCRYPTION_KEY` backed up: changing it makes existing provider credentials unreadable. The Admin private key and encryption key are excluded from the Vercel upload by `.vercelignore`; they must exist only as encrypted Vercel environment variables.
+
+### Deploy
+
+```bash
+npx -y vercel@latest link --yes
+npx -y vercel@latest env ls
+npx -y vercel@latest --prod
+```
+
+If the production hostname changes, update both `NEXT_PUBLIC_APP_URL` in Vercel and the Firebase Auth authorized-domain list. Preview deployments use different hostnames, so Google sign-in will reject them unless each hostname is added, or unless you use a stable custom domain.
+
+The GitHub repository is not connected to this Vercel project yet. Connect it in **Project → Settings → Git** to enable push-to-deploy; CLI deployments work without it. `.vercelignore` excludes `.agents`, test artifacts, and all local env/secret files.
+
+### Firebase index requirement
+
+The first production listing needs the `providers` composite index from `firestore.indexes.json`. Deploy and wait for it to finish:
+
+```bash
+npx -y firebase-tools@latest deploy --only firestore:indexes
+npx -y firebase-tools@latest firestore:indexes
+```
 
 ## Run
 

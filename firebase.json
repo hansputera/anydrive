@@ -1,6 +1,21 @@
 {
   "firestore": {
-    "rules": "firestore.rules"
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "AnyDrive",
+        "supportEmail": "sekuritaskan.hanif@gmail.com",
+        "authorizedRedirectUris": [
+          "http://localhost",
+          "https://my-is3.firebaseapp.com/__/auth/handler",
+          "https://my-is3.web.app/__/auth/handler"
+        ]
+      }
+    }
   },
   "emulators": {
     "auth": { "host": "127.0.0.1", "port": 9099 },

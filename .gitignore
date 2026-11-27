@@ -11,7 +11,11 @@ ui-debug.log
 .env.local
 .env.*.local
 !.env.example
+.secrets/
+.vercel/
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts
 /tmp
+.vercel
+.env*
